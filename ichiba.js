@@ -681,6 +681,7 @@
     var SG = S._sign;
     // 路地の上に渡すもの: 国ごと(メキシコ=切り紙の旗・インド=花かざり・北欧/オランダ/イギリス=電球のひも・日本=ちょうちん・モロッコ/タイ=ランプ)
     S.over = [];
+    function nearArch(x, y) { for (var q = 0; q < K.arches.length; q++) if (Math.hypot(x - K.arches[q][0], y - K.arches[q][1]) < 7) return true; return false; }
     K.lanes.forEach(function (ln, li) {
       var key = DK[ln.d], p = ln.p, n = p.length;
       var every = ln.cov ? 999 : ({ mx: 6, 'in': 9, jp: 8, ma: 10, th: 9, no: 12, nl: 14, uk: 14, tr: 11 }[key] || 12);
@@ -688,6 +689,7 @@
         var a = p[i], b = p[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / L, ny = (b[0] - a[0]) / L, hw = a[2] / 2 + 0.2, z0 = hT(a[0], a[1]);
         if (i % 5 === 0) S.over.push([Math.round((a[0] + nx * hw) * 100) / 100, Math.round((a[1] + ny * hw) * 100) / 100, Math.round((a[0] - nx * hw) * 100) / 100, Math.round((a[1] - ny * hw) * 100) / 100, Math.round((z0 + 5.4) * 100) / 100]);
         if (i % every !== 0) continue;
+        if (nearArch(a[0], a[1])) continue;     // 2026-12-14 ノブさん「看板の字が読めない」: 門・アーチの名前の板の前後 7m には 吊り飾りを渡さない
         var zA = z0 + 5.0 + ((i * 7) % 3) * 0.25, sag = 0.7;
         var m = Math.max(4, Math.round(hw * 2 / 0.55));
         for (var k = 0; k <= m; k++) {

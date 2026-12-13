@@ -646,6 +646,15 @@
     var BQ = SP[bi], bdx = (VX - BQ[0]) / bd0, bdy = (VY - BQ[1]) / bd0, BR0 = [BQ[0] + bdx * (PWH - 0.3), BQ[1] + bdy * (PWH - 0.3), BQ[3] + 0.06], BR1 = [VX - bdx * (VR - 0.2), VY - bdy * (VR - 0.2), HV + 0.06];
     S.bridge = NOBR ? null : { a: BR0, b: BR1, w: 1.5 };
     S.MV = { x: VX, y: VY, h: HV + 0.06, r: VR, gapA: Math.atan2(-bdy, -bdx) };
+    // 芝生からの小道(2026-12-14): ツリーの北の芝生のはしから 砂州の道へ(地面に沿った石の小道)
+    S.link = null;
+    (function () {
+      var LK = MT['芝生からの小道']; if (!LK || !Array.isArray(LK['から'])) return;
+      var ax = LK['から'][0], ay = LK['から'][1], li = 0, ld = 1e9;
+      SP.forEach(function (q, i) { var d = Math.hypot(q[0] - ax, q[1] - ay); if (d < ld) { ld = d; li = i; } });
+      var q = SP[li], ux = (ax - q[0]) / ld, uy = (ay - q[1]) / ld;
+      S.link = { a: [ax, ay], b: [q[0] + ux * (PWH - 0.6), q[1] + uy * (PWH - 0.6)], w: (LK['幅'] || 3.4) / 2, i: li, s: q[4] };
+    })();
     var GOLD1 = col('#9a6428'), GOLD2 = col('#7e4f1f'), GOLD3 = col('#c0873e'), GOLDD = col('#4e3218'), STN = col('#d9cfbd'), STD = col('#a89c88'), RB2 = new Bld(), RGL = new Bld(), WOODC = col('#8a6240');
     (function () {
       // 道(金色がかった石の敷石)
@@ -675,7 +684,7 @@
     // アンモナイトのひだ: 道の両がわから外へ、少し後ろへ反った岩の帯。ひだのすき間に潮だまり
     var poolG = new Bld(), rr3 = mulberry(909), lastRib = -99;
     for (var k3 = 6; k3 < SP.length - 3; k3++) {
-      var q3 = SP[k3]; if (Math.hypot(q3[0] - VX, q3[1] - VY) < VR + 3) continue; if (q3[4] - lastRib < RIBG * (0.85 + rr3() * 0.3)) continue; lastRib = q3[4];
+      var q3 = SP[k3]; if (Math.hypot(q3[0] - VX, q3[1] - VY) < VR + 3) continue; if (S.link && Math.abs(q3[4] - S.link.s) < RIBG * 1.4) continue; if (q3[4] - lastRib < RIBG * (0.85 + rr3() * 0.3)) continue; lastRib = q3[4];
       var nx3 = -q3[6], ny3 = q3[5], half = q3[2] / 2 + 0.6, base = q3[3] - 0.5;
       for (var e3 = -1; e3 <= 1; e3 += 2) {
         var segs = 3, prev = null;
@@ -703,6 +712,25 @@
       var ea = Math.atan2(VY - MT['入り江']['中心'][1], VX - MT['入り江']['中心'][0]), e = [VX + Math.cos(ea) * (VR - 3.5), VY + Math.sin(ea) * (VR - 3.5), 0, HV + 0.06 - 0.05], z = HV + 0.06;
       RB2.add(new THREE.CylinderGeometry(3.4, 3.6, 0.3, 24), M(V(e[0], e[1], z + 0.1)), STN);
       for (var i = 0; i < 9; i++) { var f = i / 9, r = 1.6 * (1 - f) + 0.15; RB2.add(new THREE.TorusGeometry(r, 0.32 * (1 - f) + 0.08, 6, 16), M(V(e[0] + Math.cos(i * 0.7) * 0.25 * (1 - f), e[1] + Math.sin(i * 0.7) * 0.25 * (1 - f), z + 0.6 + i * 0.42), Math.PI / 2, 0, 0), GOLD1); }
+    })();
+    // 芝生からの小道を描く(地面に沿う金色の石の道・芝生がわに灯り2本・道しるべ)
+    if (S.link) (function () {
+      var A = S.link.a, B = S.link.b, L = Math.hypot(B[0] - A[0], B[1] - A[1]), ux = (B[0] - A[0]) / L, uy = (B[1] - A[1]) / L, nx = -uy, ny = ux, w = S.link.w;
+      var c = canvas(128, 256), x2 = c.getContext('2d'); x2.fillStyle = '#b89a68'; x2.fillRect(0, 0, 128, 256);
+      for (var j = 0; j < 256; j += 16) for (var i = (j / 16 % 2) * 16; i < 128; i += 32) { x2.fillStyle = 'rgb(' + (200 + (i * 7 + j) % 30) + ',' + (176 + (i * 3 + j) % 28) + ',' + (126 + (i + j) % 24) + ')'; x2.fillRect(i + 1, j + 1, 30, 14); }
+      var tt = tex(c, true, true), pos = [], uv = [], idx = [], n = 0;
+      for (var s2 = -1; s2 <= L + 0.6; s2 += 1) {
+        var cx = A[0] + ux * s2, cy = A[1] + uy * s2;
+        for (var e = -1; e <= 1; e += 2) { var px = cx + nx * e * w, py = cy + ny * e * w, sp2 = spitAt(px, py), hz = (sp2 && sp2.d < PWH + 0.3) ? sp2.q[3] + 0.06 : H.hTerrain(px, py) + 0.08; pos.push(px, hz, -py); uv.push(e < 0 ? 0 : 1, s2 / 8); }
+        if (n) idx.push(2 * n - 2, 2 * n - 1, 2 * n, 2 * n - 1, 2 * n + 1, 2 * n); n++;
+      }
+      var gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); gg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); gg.setIndex(idx); gg.computeVertexNormals();
+      var m = new THREE.Mesh(gg, new THREE.MeshLambertMaterial({ map: tt, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.receiveShadow = true; scene.add(m);
+      for (var e2 = -1; e2 <= 1; e2 += 2) { var lx = A[0] + nx * e2 * (w + 0.4), ly = A[1] + ny * e2 * (w + 0.4), lz = H.hTerrain(lx, ly); RB2.add(new THREE.CylinderGeometry(0.1, 0.14, 1.6, 8), M(V(lx, ly, lz + 0.8)), col('#2b2a2e')); RGL.add(new THREE.CylinderGeometry(0.17, 0.17, 0.3, 8), M(V(lx, ly, lz + 1.7)), col('#ffe2a8')); }
+      var sx = A[0] - nx * (w + 1.2) - ux * 0.5, sy = A[1] - ny * (w + 1.2) - uy * 0.5, sz = H.hTerrain(sx, sy);   // 道しるべ(見晴らしの丘へ)
+      RB2.add(new THREE.CylinderGeometry(0.08, 0.1, 1.9, 6), M(V(sx, sy, sz + 0.95)), WOODC);
+      RB2.add(new THREE.BoxGeometry(1.3, 0.34, 0.08), M(V(sx + ux * 0.45, sy + uy * 0.45, sz + 1.65), 0, Math.atan2(uy, ux), 0), col('#d8b77a'));
+      RB2.add(new THREE.ConeGeometry(0.2, 0.3, 3), M(V(sx + ux * 1.15, sy + uy * 1.15, sz + 1.65), 0, 0, -Math.PI / 2), col('#d8b77a'));
     })();
     // 見晴らし台への木の橋(手すりつき)。道が丘に着くときは なし
     if (!NOBR) (function () {
@@ -798,6 +826,7 @@
     var q = P[best]; return { q: q, d: Math.sqrt(bd), i: best };
   }
   function onBridge(x, y) { var b = S.bridge; if (!b) return null; var vx = b.b[0] - b.a[0], vy = b.b[1] - b.a[1], L2 = vx * vx + vy * vy, t = ((x - b.a[0]) * vx + (y - b.a[1]) * vy) / L2; if (t < -0.05 || t > 1.05) return null; var d = Math.abs(-(x - b.a[0]) * vy + (y - b.a[1]) * vx) / Math.sqrt(L2); return d < b.w ? lerp(b.a[2], b.b[2], clamp(t, 0, 1)) : (d < 4 ? false : null); }
+  function onLink(x, y) { var k = S.link; if (!k) return false; var vx = k.b[0] - k.a[0], vy = k.b[1] - k.a[1], L2 = vx * vx + vy * vy, t = ((x - k.a[0]) * vx + (y - k.a[1]) * vy) / L2; if (t < -0.08 || t > 1.08) return false; return Math.abs(-(x - k.a[0]) * vy + (y - k.a[1]) * vx) / Math.sqrt(L2) < k.w - 0.3; }
   function walk(x, y, gg) {
     if (!S.ok) return null;
     if (gg !== undefined && gg > S.FZ + 8) return null;
@@ -815,6 +844,7 @@
     var v = S.MV, dv = Math.hypot(x - v.x, y - v.y), ob = onBridge(x, y), sp = spitAt(x, y);
     if (ob !== null && ob !== false) return true;
     if (sp && sp.d < S.PWH - 0.2) return true;                    // 砂州の道の上
+    if (onLink(x, y)) return true;                                // 芝生からの小道
     if (dv < v.r + 6) {                                          // 見晴らし台: 手すりの内がわだけ
       for (i = 0; i < S.vbench.length; i++) if (inRect(x, y, S.vbench[i])) return false;
       return dv < v.r;
@@ -830,6 +860,7 @@
     var v = S.MV; if (Math.hypot(x - v.x, y - v.y) < v.r + 0.5) return v.h;
     var ob = onBridge(x, y); if (ob !== null && ob !== false) return ob;
     var sp = spitAt(x, y); if (sp && sp.d < S.PWH + 0.3) return sp.q[3] + 0.05;
+    if (onLink(x, y)) return H.hTerrain(x, y);
     return null;
   }
 
