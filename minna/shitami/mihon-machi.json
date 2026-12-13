@@ -1,0 +1,869 @@
+{
+ "buildings": [
+  {
+   "plot": "S3",
+   "owner": "タケ",
+   "name": "パン屋 タケ",
+   "floors": 2,
+   "width": 8.0,
+   "depth": 8.0,
+   "setback": 3.0,
+   "wall": "#efe2c4",
+   "wall2": null,
+   "trim": "#f4efe6",
+   "roof": {
+    "type": "gable",
+    "color": "#c8714a"
+   },
+   "door": {
+    "color": "#3f6b4f",
+    "arch": true,
+    "wide": false
+   },
+   "windows": {
+    "shape": "arch",
+    "shutters": "#3f6b4f",
+    "flowers": true,
+    "balcony": true
+   },
+   "awning": {
+    "color": "#e08a3c",
+    "stripe": "#f4efe6"
+   },
+   "sign": {
+    "text": "PANADERÍA TAKE",
+    "color": "#f4efe6",
+    "bg": "#3f6b4f",
+    "hanging": false
+   },
+   "tiles": "#2f5fa8",
+   "chimney": true,
+   "light": "warm",
+   "yard": [
+    {
+     "type": "chalkboard",
+     "x": -0.3,
+     "y": 0.4
+    },
+    {
+     "type": "bench",
+     "x": 0.25,
+     "y": 0.5,
+     "color": "#2f5fa8"
+    },
+    {
+     "type": "bench",
+     "x": -0.05,
+     "y": 0.8,
+     "color": "#2f5fa8"
+    },
+    {
+     "type": "tree_orange",
+     "x": 0.42,
+     "y": 0.6
+    }
+   ]
+  },
+  {
+   "plot": "N2",
+   "owner": "ユキ",
+   "name": "カフェ・ソル",
+   "floors": 3,
+   "width": 9,
+   "depth": 9.0,
+   "setback": 3.0,
+   "wall": "#f0d58a",
+   "wall2": "#c8714a",
+   "trim": "#f4efe6",
+   "roof": {
+    "type": "terrace",
+    "color": "#c8714a"
+   },
+   "door": {
+    "color": "#24345e",
+    "arch": false,
+    "wide": true
+   },
+   "windows": {
+    "shape": "square",
+    "shutters": "#24345e",
+    "flowers": true,
+    "balcony": true
+   },
+   "awning": {
+    "color": "#24345e",
+    "stripe": "#f4efe6"
+   },
+   "sign": {
+    "text": "CAFÉ SOL",
+    "color": "#d4af37",
+    "bg": "#24345e",
+    "hanging": true
+   },
+   "tiles": null,
+   "chimney": false,
+   "light": "warm",
+   "yard": [
+    {
+     "type": "table",
+     "x": -0.3,
+     "y": 0.5
+    },
+    {
+     "type": "table",
+     "x": 0.3,
+     "y": 0.5
+    },
+    {
+     "type": "umbrella",
+     "x": -0.3,
+     "y": 0.5,
+     "color": "#24345e"
+    },
+    {
+     "type": "umbrella",
+     "x": 0.3,
+     "y": 0.5,
+     "color": "#24345e"
+    },
+    {
+     "type": "plant",
+     "x": -0.48,
+     "y": 0.15
+    },
+    {
+     "type": "plant",
+     "x": 0.48,
+     "y": 0.15
+    }
+   ]
+  },
+  {
+   "plot": "S5",
+   "owner": "ミオ",
+   "name": "花屋 ミオ",
+   "floors": 1,
+   "width": 7.0,
+   "depth": 7.0,
+   "setback": 3.5,
+   "wall": "#ecc3bd",
+   "wall2": null,
+   "trim": "#f4efe6",
+   "roof": {
+    "type": "dome",
+    "color": "#2f5fa8"
+   },
+   "door": {
+    "color": "#f4efe6",
+    "arch": true,
+    "wide": false
+   },
+   "windows": {
+    "shape": "round",
+    "shutters": null,
+    "flowers": true,
+    "balcony": false
+   },
+   "awning": {
+    "color": "#d0413a",
+    "stripe": "#f4efe6"
+   },
+   "sign": {
+    "text": "FLORES MIO",
+    "color": "#d0413a",
+    "bg": "#f4efe6",
+    "hanging": false
+   },
+   "tiles": null,
+   "chimney": false,
+   "light": "warm",
+   "yard": [
+    {
+     "type": "flowerbox",
+     "x": -0.3,
+     "y": 0.3,
+     "color": "#b9a7cf"
+    },
+    {
+     "type": "flowerbox",
+     "x": 0.3,
+     "y": 0.3
+    },
+    {
+     "type": "fountain_small",
+     "x": 0.0,
+     "y": 0.6
+    },
+    {
+     "type": "bicycle",
+     "x": 0.38,
+     "y": 0.85,
+     "color": "#9fc0dc"
+    }
+   ]
+  },
+  {
+   "plot": "N5",
+   "owner": "ケン",
+   "name": "見晴らしの宿",
+   "floors": 4,
+   "width": 9,
+   "depth": 10,
+   "setback": 2.0,
+   "wall": "#c8714a",
+   "wall2": null,
+   "trim": "#f4efe6",
+   "roof": {
+    "type": "mirador",
+    "color": "#3d4552"
+   },
+   "door": {
+    "color": "#5b4330",
+    "arch": true,
+    "wide": false
+   },
+   "windows": {
+    "shape": "arch",
+    "shutters": "#7d8a4e",
+    "flowers": true,
+    "balcony": true
+   },
+   "awning": null,
+   "sign": {
+    "text": "POSADA DEL MIRAD",
+    "color": "#d4af37",
+    "bg": "#5b4330",
+    "hanging": false
+   },
+   "tiles": null,
+   "chimney": true,
+   "light": "cool",
+   "yard": [
+    {
+     "type": "lamp",
+     "x": -0.4,
+     "y": 0.5
+    },
+    {
+     "type": "barrel",
+     "x": 0.4,
+     "y": 0.5
+    }
+   ]
+  },
+  {
+   "plot": "N1",
+   "owner": "見本",
+   "name": "アパート カサ・アスール",
+   "floors": 4,
+   "width": 9,
+   "depth": 9.0,
+   "setback": 2.0,
+   "wall": "#9fc0dc",
+   "wall2": "#b8b0a0",
+   "trim": "#f4efe6",
+   "roof": {
+    "type": "hip",
+    "color": "#b8562f"
+   },
+   "door": {
+    "color": "#24345e",
+    "arch": true,
+    "wide": false
+   },
+   "windows": {
+    "shape": "square",
+    "shutters": "#3f6b4f",
+    "flowers": true,
+    "balcony": true
+   },
+   "awning": null,
+   "sign": {
+    "text": "CASA AZUL",
+    "color": "#f4efe6",
+    "bg": "#24345e",
+    "hanging": false
+   },
+   "tiles": "#2f5fa8",
+   "chimney": true,
+   "light": "warm",
+   "yard": [
+    {
+     "type": "bicycle",
+     "x": -0.35,
+     "y": 0.5
+    },
+    {
+     "type": "plant",
+     "x": 0.4,
+     "y": 0.3
+    },
+    {
+     "type": "plant",
+     "x": -0.1,
+     "y": 0.3
+    }
+   ],
+   "updated": "2026-11-26"
+  },
+  {
+   "plot": "N3",
+   "owner": "見本",
+   "name": "居酒屋 エストレージャ",
+   "floors": 2,
+   "width": 9,
+   "depth": 8.0,
+   "setback": 3.0,
+   "wall": "#efe2c4",
+   "wall2": "#c8714a",
+   "trim": "#5b4330",
+   "roof": {
+    "type": "gable",
+    "color": "#5b4330"
+   },
+   "door": {
+    "color": "#8a5a3b",
+    "arch": true,
+    "wide": true
+   },
+   "windows": {
+    "shape": "arch",
+    "shutters": "#8a5a3b",
+    "flowers": true,
+    "balcony": true
+   },
+   "awning": {
+    "color": "#24345e",
+    "stripe": null
+   },
+   "sign": {
+    "text": "IZAKAYA ESTRELLA",
+    "color": "#d4af37",
+    "bg": "#5b4330",
+    "hanging": true
+   },
+   "tiles": null,
+   "chimney": true,
+   "light": "warm",
+   "yard": [
+    {
+     "type": "barrel",
+     "x": -0.42,
+     "y": 0.3
+    },
+    {
+     "type": "barrel",
+     "x": -0.3,
+     "y": 0.3
+    },
+    {
+     "type": "table",
+     "x": 0.15,
+     "y": 0.55
+    },
+    {
+     "type": "table",
+     "x": 0.38,
+     "y": 0.55
+    },
+    {
+     "type": "lamp",
+     "x": -0.45,
+     "y": 0.9
+    },
+    {
+     "type": "chalkboard",
+     "x": -0.15,
+     "y": 0.7
+    }
+   ],
+   "updated": "2026-11-26"
+  },
+  {
+   "plot": "N4",
+   "owner": "見本",
+   "name": "ブティック ローサ",
+   "floors": 2,
+   "width": 8.0,
+   "depth": 8.0,
+   "setback": 2.5,
+   "wall": "#ecc3bd",
+   "wall2": null,
+   "trim": "#f4efe6",
+   "roof": {
+    "type": "mirador",
+    "color": "#3d4552"
+   },
+   "door": {
+    "color": "#2b2a2e",
+    "arch": false,
+    "wide": true
+   },
+   "windows": {
+    "shape": "arch",
+    "shutters": "#2b2a2e",
+    "flowers": false,
+    "balcony": true
+   },
+   "awning": {
+    "color": "#2b2a2e",
+    "stripe": "#f4efe6"
+   },
+   "sign": {
+    "text": "BOUTIQUE ROSA",
+    "color": "#d4af37",
+    "bg": "#2b2a2e",
+    "hanging": false
+   },
+   "tiles": null,
+   "chimney": false,
+   "light": "warm",
+   "yard": [
+    {
+     "type": "plant",
+     "x": -0.4,
+     "y": 0.3
+    },
+    {
+     "type": "plant",
+     "x": 0.4,
+     "y": 0.3
+    }
+   ],
+   "updated": "2026-11-26"
+  },
+  {
+   "plot": "N6",
+   "owner": "見本",
+   "name": "本屋 ルナ",
+   "floors": 3,
+   "width": 8.5,
+   "depth": 8.0,
+   "setback": 2.5,
+   "wall": "#d9a35f",
+   "wall2": null,
+   "trim": "#efe2c4",
+   "roof": {
+    "type": "gable",
+    "color": "#b8562f"
+   },
+   "door": {
+    "color": "#3f6b4f",
+    "arch": true,
+    "wide": false
+   },
+   "windows": {
+    "shape": "square",
+    "shutters": "#8a5a3b",
+    "flowers": true,
+    "balcony": false
+   },
+   "awning": {
+    "color": "#3f6b4f",
+    "stripe": "#efe2c4"
+   },
+   "sign": {
+    "text": "LIBRERÍA LUNA",
+    "color": "#efe2c4",
+    "bg": "#3f6b4f",
+    "hanging": true
+   },
+   "tiles": null,
+   "chimney": true,
+   "light": "warm",
+   "yard": [
+    {
+     "type": "bench",
+     "x": 0.3,
+     "y": 0.5,
+     "color": "#3f6b4f"
+    },
+    {
+     "type": "lamp",
+     "x": -0.42,
+     "y": 0.8
+    },
+    {
+     "type": "chalkboard",
+     "x": -0.2,
+     "y": 0.5
+    }
+   ],
+   "updated": "2026-11-26"
+  },
+  {
+   "plot": "N8",
+   "owner": "見本",
+   "name": "アイスクリーム屋 ヘラード",
+   "floors": 1,
+   "width": 7.0,
+   "depth": 7.0,
+   "setback": 4,
+   "wall": "#f4efe6",
+   "wall2": null,
+   "trim": "#2f5fa8",
+   "roof": {
+    "type": "dome",
+    "color": "#d4af37"
+   },
+   "door": {
+    "color": "#2f5fa8",
+    "arch": true,
+    "wide": false
+   },
+   "windows": {
+    "shape": "round",
+    "shutters": null,
+    "flowers": true,
+    "balcony": false
+   },
+   "awning": {
+    "color": "#b9a7cf",
+    "stripe": "#f4efe6"
+   },
+   "sign": {
+    "text": "HELADOS",
+    "color": "#f4efe6",
+    "bg": "#b9a7cf",
+    "hanging": false
+   },
+   "tiles": "#2f5fa8",
+   "chimney": false,
+   "light": "warm",
+   "yard": [
+    {
+     "type": "table",
+     "x": -0.3,
+     "y": 0.55
+    },
+    {
+     "type": "table",
+     "x": 0.3,
+     "y": 0.55
+    },
+    {
+     "type": "umbrella",
+     "x": -0.3,
+     "y": 0.55,
+     "color": "#e08a3c"
+    },
+    {
+     "type": "umbrella",
+     "x": 0.3,
+     "y": 0.55,
+     "color": "#e08a3c"
+    },
+    {
+     "type": "fountain_small",
+     "x": 0.0,
+     "y": 0.9
+    }
+   ],
+   "updated": "2026-11-26"
+  },
+  {
+   "plot": "S1",
+   "owner": "見本",
+   "name": "雑貨屋 バザール・ソル",
+   "floors": 2,
+   "width": 8.5,
+   "depth": 8.0,
+   "setback": 3.0,
+   "wall": "#f0d58a",
+   "wall2": null,
+   "trim": "#f4efe6",
+   "roof": {
+    "type": "flat",
+    "color": "#c8714a"
+   },
+   "door": {
+    "color": "#7d8a4e",
+    "arch": false,
+    "wide": false
+   },
+   "windows": {
+    "shape": "round",
+    "shutters": "#7d8a4e",
+    "flowers": true,
+    "balcony": true
+   },
+   "awning": {
+    "color": "#e08a3c",
+    "stripe": "#f4efe6"
+   },
+   "sign": {
+    "text": "BAZAR SOL",
+    "color": "#f4efe6",
+    "bg": "#7d8a4e",
+    "hanging": false
+   },
+   "tiles": null,
+   "chimney": false,
+   "light": "warm",
+   "yard": [
+    {
+     "type": "barrel",
+     "x": -0.4,
+     "y": 0.35
+    },
+    {
+     "type": "plant",
+     "x": -0.25,
+     "y": 0.3
+    },
+    {
+     "type": "bicycle",
+     "x": 0.35,
+     "y": 0.45
+    },
+    {
+     "type": "chalkboard",
+     "x": 0.1,
+     "y": 0.6
+    }
+   ],
+   "updated": "2026-11-26"
+  },
+  {
+   "plot": "S4",
+   "owner": "見本",
+   "name": "アクセサリー ペルラ",
+   "floors": 2,
+   "width": 7.0,
+   "depth": 7.0,
+   "setback": 3.0,
+   "wall": "#f4efe6",
+   "wall2": "#b8b0a0",
+   "trim": "#d4af37",
+   "roof": {
+    "type": "dome",
+    "color": "#3f6b4f"
+   },
+   "door": {
+    "color": "#24345e",
+    "arch": true,
+    "wide": false
+   },
+   "windows": {
+    "shape": "arch",
+    "shutters": null,
+    "flowers": true,
+    "balcony": true
+   },
+   "awning": {
+    "color": "#24345e",
+    "stripe": "#d4af37"
+   },
+   "sign": {
+    "text": "JOYAS PERLA",
+    "color": "#d4af37",
+    "bg": "#24345e",
+    "hanging": true
+   },
+   "tiles": null,
+   "chimney": false,
+   "light": "warm",
+   "yard": [
+    {
+     "type": "plant",
+     "x": -0.38,
+     "y": 0.3
+    },
+    {
+     "type": "plant",
+     "x": 0.38,
+     "y": 0.3
+    },
+    {
+     "type": "lamp",
+     "x": 0.45,
+     "y": 0.85
+    }
+   ],
+   "updated": "2026-11-26"
+  },
+  {
+   "plot": "S6",
+   "owner": "見本",
+   "name": "ケーキ屋 ミエル",
+   "floors": 2,
+   "width": 8.0,
+   "depth": 8.0,
+   "setback": 3.5,
+   "wall": "#efe2c4",
+   "wall2": "#ecc3bd",
+   "trim": "#f4efe6",
+   "roof": {
+    "type": "gable",
+    "color": "#c8714a"
+   },
+   "door": {
+    "color": "#d0413a",
+    "arch": true,
+    "wide": false
+   },
+   "windows": {
+    "shape": "arch",
+    "shutters": "#d0413a",
+    "flowers": true,
+    "balcony": true
+   },
+   "awning": {
+    "color": "#d0413a",
+    "stripe": "#f4efe6"
+   },
+   "sign": {
+    "text": "PASTELERÍA MIEL",
+    "color": "#f4efe6",
+    "bg": "#d0413a",
+    "hanging": false
+   },
+   "tiles": null,
+   "chimney": true,
+   "light": "warm",
+   "yard": [
+    {
+     "type": "table",
+     "x": -0.3,
+     "y": 0.55
+    },
+    {
+     "type": "umbrella",
+     "x": -0.3,
+     "y": 0.55,
+     "color": "#d0413a"
+    },
+    {
+     "type": "chalkboard",
+     "x": 0.2,
+     "y": 0.4
+    },
+    {
+     "type": "flowerbox",
+     "x": 0.4,
+     "y": 0.2
+    }
+   ],
+   "updated": "2026-11-26"
+  },
+  {
+   "plot": "S7",
+   "owner": "見本",
+   "name": "アパート レシデンシア・オリーボ",
+   "floors": 3,
+   "width": 9,
+   "depth": 9.0,
+   "setback": 2.5,
+   "wall": "#c8714a",
+   "wall2": null,
+   "trim": "#efe2c4",
+   "roof": {
+    "type": "terrace",
+    "color": "#b8b0a0"
+   },
+   "door": {
+    "color": "#5b4330",
+    "arch": true,
+    "wide": false
+   },
+   "windows": {
+    "shape": "square",
+    "shutters": "#3f6b4f",
+    "flowers": true,
+    "balcony": true
+   },
+   "awning": null,
+   "sign": {
+    "text": "RESIDENCIA",
+    "color": "#efe2c4",
+    "bg": "#5b4330",
+    "hanging": false
+   },
+   "tiles": null,
+   "chimney": false,
+   "light": "warm",
+   "yard": [
+    {
+     "type": "tree_olive",
+     "x": -0.38,
+     "y": 0.5
+    },
+    {
+     "type": "tree_olive",
+     "x": 0.38,
+     "y": 0.5
+    },
+    {
+     "type": "bench",
+     "x": 0.0,
+     "y": 0.75,
+     "color": "#5b4330"
+    }
+   ],
+   "updated": "2026-11-26"
+  },
+  {
+   "plot": "S8",
+   "owner": "見本",
+   "name": "くだもの屋 フルテリア",
+   "floors": 2,
+   "width": 8.0,
+   "depth": 8.0,
+   "setback": 3.0,
+   "wall": "#f4efe6",
+   "wall2": "#d9a35f",
+   "trim": "#c8714a",
+   "roof": {
+    "type": "hip",
+    "color": "#b8562f"
+   },
+   "door": {
+    "color": "#3f6b4f",
+    "arch": false,
+    "wide": true
+   },
+   "windows": {
+    "shape": "square",
+    "shutters": "#3f6b4f",
+    "flowers": true,
+    "balcony": false
+   },
+   "awning": {
+    "color": "#3f6b4f",
+    "stripe": "#f4efe6"
+   },
+   "sign": {
+    "text": "FRUTERÍA",
+    "color": "#f4efe6",
+    "bg": "#3f6b4f",
+    "hanging": false
+   },
+   "tiles": "#2f5fa8",
+   "chimney": false,
+   "light": "warm",
+   "yard": [
+    {
+     "type": "barrel",
+     "x": -0.35,
+     "y": 0.3
+    },
+    {
+     "type": "barrel",
+     "x": -0.2,
+     "y": 0.3
+    },
+    {
+     "type": "flowerbox",
+     "x": 0.3,
+     "y": 0.25
+    },
+    {
+     "type": "bicycle",
+     "x": 0.38,
+     "y": 0.6
+    }
+   ],
+   "updated": "2026-11-26"
+  }
+ ]
+}

@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>歩ける土台の島</title>
+<link rel="icon" href="data:,">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* オブラ・エテルナ 土台の島(試し 第2版)── スマホで歩く。
+   画面いっぱいに島を出し、上にボタン・左下に歩くスティック・右下に小さい地図を重ねる。
+   夜の設計図のような紺と金の1つの見た目に決めている(明るい・暗いの切りかえは同じ色)。 */
+:root {
+  color-scheme: dark;
+  --bg: #0b1024; --panel: rgba(11,16,36,.78); --panel-solid: #121a36; --line: rgba(227,194,122,.45);
+  --fg: #f3ecda; --soft: #c8c0aa; --gold: #e3c27a; --pink: #ff5aa5;
+  --mincho: 'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif JP', serif;
+  --gothic: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', system-ui, sans-serif;
+  --latin: Didot, 'Bodoni 72', 'Times New Roman', serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #0b1024; --fg: #f3ecda; } }
+:root[data-theme="dark"] { --bg: #0b1024; --fg: #f3ecda; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font-family: var(--gothic); overflow: hidden; overscroll-behavior: none; }
+#app { position: fixed; inset: 0; touch-action: none; user-select: none; -webkit-user-select: none; }
+#app canvas { display: block; width: 100%; height: 100%; }
+button { font: inherit; color: inherit; cursor: pointer; }
+.glass { background: var(--panel); border: 1px solid var(--line); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+
+/* 上の帯: いまの場所と メニュー */
+#top { position: absolute; left: 0; right: 0; top: 0; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;
+  padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left)); pointer-events: none; }
+#place { pointer-events: none; border-radius: 12px; padding: 7px 12px 8px; max-width: 62vw; }
+#place small { display: block; font-family: var(--latin); letter-spacing: .28em; font-size: 10px; color: var(--gold); }
+#place b { font-family: var(--mincho); font-size: 16px; font-weight: 700; letter-spacing: .06em; }
+#menuBtn { pointer-events: auto; border-radius: 999px; padding: 9px 15px; font-size: 14px; font-weight: 700; color: var(--gold); }
+
+/* メニュー */
+#menu { position: absolute; right: max(12px, env(safe-area-inset-right)); top: calc(max(10px, env(safe-area-inset-top)) + 48px);
+  width: min(340px, calc(100vw - 24px)); max-height: calc(100% - 140px); overflow-y: auto; border-radius: 16px; padding: 12px 14px 14px; display: grid; gap: 12px; }
+#menu h3 { margin: 0 0 6px; font-size: 12px; color: var(--soft); font-weight: 500; letter-spacing: .08em; }
+.row { display: flex; flex-wrap: wrap; gap: 6px; }
+.row button { border: 1px solid var(--line); background: transparent; border-radius: 999px; padding: 7px 12px; font-size: 13.5px; }
+.row button[aria-pressed="true"] { background: var(--gold); color: #1a1408; border-color: var(--gold); font-weight: 700; }
+#menu p { margin: 0; font-size: 12px; line-height: 1.7; color: var(--soft); }
+
+/* 歩くスティック */
+#pad { position: absolute; left: max(16px, env(safe-area-inset-left)); bottom: max(18px, env(safe-area-inset-bottom)); display: grid; gap: 8px; justify-items: center; }
+#stick { width: 118px; height: 118px; border-radius: 50%; display: grid; place-items: center; touch-action: none; }
+#knob { width: 46px; height: 46px; border-radius: 50%; background: var(--gold); box-shadow: 0 2px 10px rgba(0,0,0,.5); pointer-events: none; }
+#runBtn { border-radius: 999px; padding: 6px 14px; font-size: 13px; font-weight: 700; }
+#runBtn[aria-pressed="true"] { background: var(--pink); border-color: var(--pink); color: #fff; }
+
+/* 小さい地図 */
+#mini { position: absolute; right: max(12px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); border-radius: 12px; overflow: hidden; width: 168px; height: 124px; }
+#mini canvas { width: 100%; height: 100%; }
+#hint { position: absolute; left: 50%; bottom: max(150px, calc(env(safe-area-inset-bottom) + 150px)); transform: translateX(-50%); border-radius: 999px;
+  padding: 7px 14px; font-size: 13px; white-space: nowrap; pointer-events: none; transition: opacity .5s; }
+
+/* はじめの案内 */
+#intro { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; background: radial-gradient(ellipse at 50% 60%, rgba(11,16,36,.55), rgba(5,8,18,.88)); }
+#intro .card { width: min(420px, 100%); border-radius: 20px; padding: 26px 22px 22px; text-align: center; display: grid; gap: 12px; }
+#intro .eyebrow { font-family: var(--latin); letter-spacing: .34em; font-size: 12px; color: var(--gold); }
+#intro h1 { margin: 0; font-family: var(--mincho); font-size: 24px; letter-spacing: .12em; }
+#intro p { margin: 0; font-size: 14px; line-height: 1.85; color: var(--soft); text-wrap: pretty; }
+#start { margin-top: 6px; border: 0; border-radius: 999px; padding: 13px 20px; font-size: 16px; font-weight: 700; background: var(--gold); color: #1a1408; }
+#start:disabled, #startCalle:disabled { opacity: .55; }
+#startCalle { display: block; width: 100%; margin-top: 10px; border: 1px solid var(--gold); border-radius: 999px; padding: 11px 16px; font-size: 15px; font-weight: 700; background: transparent; color: var(--gold); }
+#status { font-size: 12px; color: var(--soft); min-height: 1.4em; }
+#fallback { position: absolute; inset: 0; background: var(--bg); display: grid; place-items: center; padding: 16px; overflow: auto; }
+#fallback img { width: min(100%, 720px); border-radius: 12px; }
+#fallback p { text-align: center; color: var(--soft); font-size: 14px; }
+body.photo #top, body.photo #pad, body.photo #mini, body.photo #menu { display: none !important; }
+/* 店主になる(お店のカウンターの中から もてなす) */
+#ownerBtn { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(max(18px, env(safe-area-inset-bottom)) + 150px); border-radius: 999px; padding: 11px 18px; font-size: 15px; font-weight: 700; color: var(--gold); display: none; z-index: 4; }
+body.owner #pad, body.owner #mini { display: none !important; }
+#ownerPanel { position: absolute; left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); border-radius: 16px; padding: 10px 10px 12px; display: none; z-index: 4; max-width: 520px; margin: 0 auto; }
+body.owner #ownerPanel { display: block; }
+#ownerPanel .stat { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 13px; color: var(--soft); margin: 0 4px 8px; }
+#ownerPanel .stat b { font-family: var(--mincho); color: var(--gold); font-size: 15px; }
+#ownerPanel .pick { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 8px; font-size: 13px; color: var(--fg); }
+#ownerPanel .pick button { border: 1px solid var(--line); background: transparent; color: var(--gold); border-radius: 999px; width: 44px; height: 34px; font-size: 14px; }
+#ownerPanel .acts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+#ownerPanel .acts button { border: 1px solid var(--line); background: rgba(255,255,255,.04); color: var(--fg); border-radius: 12px; padding: 10px 4px; font-size: 14px; font-weight: 700; }
+#ownerPanel .acts button:active { background: var(--gold); color: #1a1408; }
+#ownerPanel .acts button.quit { color: var(--soft); font-weight: 500; }
+#ownerSay { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 196px); padding: 8px 14px; border-radius: 999px; font-size: 14px; font-weight: 700; color: #1a1408; background: var(--gold); opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 4; white-space: nowrap; }
+.gbub { position: absolute; transform: translate(-50%, -100%); padding: 6px 10px; border-radius: 12px; background: #fffaf0; color: #2b2116; font-size: 13px; font-weight: 700; white-space: nowrap; pointer-events: none; box-shadow: 0 2px 8px rgba(0,0,0,.35); z-index: 3; border: 2px solid transparent; }
+.gbub.tg { border-color: var(--gold); }
+.gbub.dim { opacity: .62; font-weight: 500; }
+.gbub::after { content: ''; position: absolute; left: 50%; bottom: -7px; margin-left: -6px; border: 6px solid transparent; border-top-color: #fffaf0; border-bottom: 0; }
+button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+/* 見た目の決まり帳 */
+#kimari { position: absolute; inset: 0; background: rgba(5,8,18,.6); display: grid; place-items: center; padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)); }
+#kimari .sheet { width: min(460px, 100%); max-height: 100%; overflow-y: auto; border-radius: 18px; padding: 18px 16px 20px; background: var(--panel-solid); border: 1px solid var(--line); }
+#kimari h2 { margin: 0 0 2px; font-family: var(--mincho); font-size: 20px; letter-spacing: .08em; }
+#kimari h3 { margin: 18px 0 8px; font-size: 13px; color: var(--gold); letter-spacing: .1em; }
+#kimari p, #kimari li { font-size: 13.5px; line-height: 1.75; color: var(--soft); }
+#kimari ol, #kimari ul { margin: 0; padding-left: 1.3em; }
+#kimari .sw { display: grid; grid-template-columns: 34px 1fr; gap: 8px 10px; align-items: center; }
+#kimari .sw i { width: 34px; height: 34px; border-radius: 8px; border: 1px solid rgba(255,255,255,.18); }
+#kimari .sw b { display: block; font-size: 14px; color: var(--fg); }
+#kimari .sw small { font-size: 12px; color: var(--soft); }
+#kimari dt { color: var(--fg); font-weight: 700; font-size: 14px; margin-top: 8px; }
+#kimari dd { margin: 2px 0 0; font-size: 13px; line-height: 1.7; color: var(--soft); }
+#kimariClose { position: sticky; bottom: 0; margin-top: 18px; width: 100%; border: 0; border-radius: 999px; padding: 12px; font-weight: 700; background: var(--gold); color: #1a1408; }
+body.photo #kimari { display: none !important; }
+</style>
+</head>
+<body>
+<div id="app" aria-label="オブラ・エテルナ 土台の島を歩く 3D"></div>
+
+<div id="top">
+  <div id="place" class="glass"><small>OBRA ETERNA</small><b id="placeName">洞窟(到着口)</b></div>
+  <button id="menuBtn" class="glass" type="button" aria-expanded="false" aria-controls="menu">メニュー</button>
+</div>
+
+<div id="menu" class="glass" hidden>
+  <div><h3>時間</h3><div class="row" data-group="time">
+    <button type="button" data-time="day">昼</button><button type="button" data-time="sunset">夕方(春分・秋分)</button><button type="button" data-time="night">夜</button>
+  </div></div>
+  <div><h3>行き先(さわると、そこへ飛びます)</h3><div class="row" id="spots"></div></div>
+  <div><h3>見かた</h3><div class="row" data-group="view">
+    <button type="button" data-view="walk">歩く</button><button type="button" data-view="sky">空から見る</button>
+  </div></div>
+  <div><h3>決まり</h3><div class="row"><button type="button" id="kimariBtn">見た目の決まり帳(スペインの町)</button></div></div>
+  <div><h3>写真</h3><div class="row"><button type="button" id="photoBtn">ボタンを消す(写真用)</button></div></div>
+  <p>1マス 3m の島です。東西およそ 1.8km。夕方にすると、西の山(約38km先)のてっぺんに夕日が沈みます。お城のあった所は「プラサ・マヨール(大きな広場)」になりました。右下の地図をさわっても、その場所へ飛べます。</p>
+</div>
+
+<div id="pad">
+  <button id="runBtn" class="glass" type="button" aria-pressed="false">はしる</button>
+  <div id="stick" class="glass" aria-label="歩くスティック"><div id="knob"></div></div>
+</div>
+<div id="mini" class="glass" aria-label="小さい地図(さわるとそこへ飛ぶ)"><canvas id="miniCv" width="336" height="248"></canvas></div>
+<div id="hint" class="glass" hidden></div>
+
+<div id="intro">
+  <div class="card glass">
+    <div class="eyebrow">OBRA ETERNA</div>
+    <h1>土台の島</h1>
+    <p>インターネットから、洞窟の奥の<span style="display:inline-block">「光の輪」</span>に着きました。<br>外の砂浜へ歩いてみてください。</p>
+    <p>行きたい所を<b>トンと押す</b>と、そこまで歩きます。<br>左下のまるでも歩けます。画面をなぞると見まわせます。</p>
+    <button id="start" type="button" disabled>歩きはじめる</button>
+    <button id="startCalle" type="button" disabled>🏠 新しい通り(お店14軒)へ</button>
+    <div id="status" role="status">島を読み込んでいます…</div>
+  </div>
+</div>
+
+
+<div id="kimari" hidden>
+  <div class="sheet" role="dialog" aria-label="見た目の決まり帳">
+    <small style="font-family:var(--latin);letter-spacing:.3em;color:var(--gold);font-size:11px">ESTILO DE OBRA ETERNA</small>
+    <h2>見た目の決まり帳</h2>
+    <p>スペインの町の雰囲気で作ります。どこか1つの本物を写すのではなく、スペインらしさを組み合わせます。(第1版)</p>
+    <h3>色(10色)</h3>
+    <div class="sw"><i style="background:#f4efe6"></i><div><b>白い壁</b><small>Blanco cal ・ ふつうの家とお店</small></div><i style="background:#d9a35f"></i><div><b>砂の金</b><small>Ocre dorado ・ 広場をかこむ建物</small></div><i style="background:#b5523b"></i><div><b>深い赤</b><small>Rojo almagra ・ いちばん大事な建物だけ</small></div><i style="background:#b8562f"></i><div><b>赤い瓦</b><small>Teja ・ 屋根ぜんぶ</small></div><i style="background:#3d4552"></i><div><b>黒い塔の屋根</b><small>Pizarra ・ 塔のとがった屋根</small></div><i style="background:#2b2a2e"></i><div><b>鉄の黒</b><small>Hierro ・ バルコニー・街灯</small></div><i style="background:#3f6b4f"></i><div><b>よろい戸の緑</b><small>Verde ・ 窓の両わきの戸</small></div><i style="background:#2f5fa8"></i><div><b>タイルの青</b><small>Azul azulejo ・ 看板・ベンチ</small></div><i style="background:#d0413a"></i><div><b>花の赤</b><small>Geranio ・ バルコニーの花</small></div><i style="background:#cdbb98"></i><div><b>石だたみ</b><small>Granito ・ 広場と道の床</small></div></div>
+    <h3>形の決まり</h3>
+    <ol>
+      <li>マス目は 3m。お店の基本は 6m。アーチの柱の間かくも 6m。</li>
+      <li>広場をかこむ建物の1階は、アーチの屋根つき通路。雨と日差しをよけて歩けます。</li>
+      <li>2階から上は、窓ごとに小さな鉄のバルコニーと花。窓の両わきに緑のよろい戸。</li>
+      <li>屋根はゆるい坂の赤い瓦。</li>
+      <li>とがった黒い屋根の塔は、いちばん大事な建物だけ。</li>
+      <li>広場のまん中には噴水。</li>
+      <li>広場のまわりは4階建て(約17m)でそろえ、大事な建物だけ少し高く。</li>
+    </ol>
+    <h3>スペイン文化メモ</h3>
+    <dl>
+      <dt>Plaza Mayor(プラサ・マヨール)</dt><dd>町のまん中の大きな四角い広場。市場・お祭り・集まりの場所。マドリードやサラマンカが有名です。</dd>
+      <dt>Soportales(ソポルタレス)</dt><dd>広場をかこむアーチの通路。1階にお店やカフェが並びます。</dd>
+      <dt>Paseo(パセオ)</dt><dd>夕方に家族や友だちと、ゆっくり町を散歩する習わし。</dd>
+      <dt>Sobremesa(ソブレメサ)</dt><dd>食事のあと、席を立たずに長くおしゃべりする時間。</dd>
+      <dt>Tertulia(テルトゥリア)</dt><dd>カフェに集まって話をする会。</dd>
+      <dt>Bar・Tapas(バル・タパス)</dt><dd>立ち飲みで小皿をつまみ、はしごします。</dd>
+      <dt>Azulejo(アスレホ)</dt><dd>色のついたタイル。壁や看板、ベンチをかざります。</dd>
+      <dt>Fuente(フエンテ)</dt><dd>噴水・泉。広場の目じるしです。</dd>
+    </dl>
+    <button id="kimariClose" type="button">とじる</button>
+  </div>
+</div>
+
+<div id="fallback" hidden>
+  <div><img src="chizu.jpg" alt="土台の島の地図(真上から)"><p id="fallbackMsg">この端末では 3D を表示できませんでした。島の地図をごらんください。</p></div>
+</div>
+
+<script src="lib/three.min.js"></script>
+<script src="moyou_astc.js"></script>
+<script src="moyou.js"></script>
+<script src="casa_model.js"></script>
+<script src="minna.js"></script>
+<script src="xmas.js"></script>
+<script src="tower.js"></script>
+<script src="gake.js"></script>
+<script src="umi.js"></script>
+<script src="eiga.js"></script>
+<script src="chika_game.js"></script>
+<script src="chika_casino.js"></script>
+<script src="chika_asobi.js"></script>
+<script src="kyoto.js"></script>
+<script src="kukaku.js"></script>
+<script src="med.js"></script>
+<script src="chikei.js"></script>
+<script src="sora.js"></script>
+<script src="yama.js"></script>
+<script src="meisho.js"></script>
+<script src="tree.js"></script>
+<script src="kazari_xmas.js"></script>
+<script src="tower_iriguchi.js"></script>
+<script src="kazari_shima.js"></script>
+<script src="hito.js"></script>
+<script src="machi.js"></script>
+<script src="ichiba.js"></script>
+<script src="yuuenchi.js"></script>
+<script src="hana_kaido.js"></script>
+<script src="kaisha.js"></script>   <!-- 2026-12-06 島の会社 ROUGEX TREE(社長と社員7人・いまの様子は kaisha_ima.json) -->
+<script src="koji.js"></script>   <!-- 2026-12-06 工事中の場所(作業員・休憩所。kaisha_ima.json の「工事」) -->
+<script src="yakei.js"></script>
+<script src="ana_ume.js"></script>
+<script src="island.js"></script>
+</body>
+</html>

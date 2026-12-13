@@ -1,0 +1,255 @@
+{
+ "buildings": [
+  {
+   "plot": "S3",
+   "owner": "タケ",
+   "name": "パン屋 タケ",
+   "floors": 2,
+   "width": 8.0,
+   "depth": 8.0,
+   "setback": 3.0,
+   "wall": "#efe2c4",
+   "wall2": null,
+   "trim": "#f4efe6",
+   "roof": {
+    "type": "gable",
+    "color": "#c8714a"
+   },
+   "door": {
+    "color": "#3f6b4f",
+    "arch": true,
+    "wide": false
+   },
+   "windows": {
+    "shape": "arch",
+    "shutters": "#3f6b4f",
+    "flowers": true,
+    "balcony": true
+   },
+   "awning": {
+    "color": "#e08a3c",
+    "stripe": "#f4efe6"
+   },
+   "sign": {
+    "text": "PANADERÍA TAKE",
+    "color": "#f4efe6",
+    "bg": "#3f6b4f",
+    "hanging": false
+   },
+   "tiles": "#2f5fa8",
+   "chimney": true,
+   "light": "warm",
+   "yard": [
+    {
+     "type": "chalkboard",
+     "x": -0.3,
+     "y": 0.4
+    },
+    {
+     "type": "bench",
+     "x": 0.25,
+     "y": 0.5,
+     "color": "#2f5fa8"
+    },
+    {
+     "type": "bench",
+     "x": -0.05,
+     "y": 0.8,
+     "color": "#2f5fa8"
+    },
+    {
+     "type": "tree_orange",
+     "x": 0.42,
+     "y": 0.6
+    }
+   ]
+  },
+  {
+   "plot": "N2",
+   "owner": "ユキ",
+   "name": "カフェ・ソル",
+   "floors": 3,
+   "width": 9,
+   "depth": 9.0,
+   "setback": 3.0,
+   "wall": "#f0d58a",
+   "wall2": "#c8714a",
+   "trim": "#f4efe6",
+   "roof": {
+    "type": "terrace",
+    "color": "#c8714a"
+   },
+   "door": {
+    "color": "#24345e",
+    "arch": false,
+    "wide": true
+   },
+   "windows": {
+    "shape": "square",
+    "shutters": "#24345e",
+    "flowers": true,
+    "balcony": true
+   },
+   "awning": {
+    "color": "#24345e",
+    "stripe": "#f4efe6"
+   },
+   "sign": {
+    "text": "CAFÉ SOL",
+    "color": "#d4af37",
+    "bg": "#24345e",
+    "hanging": true
+   },
+   "tiles": null,
+   "chimney": false,
+   "light": "warm",
+   "yard": [
+    {
+     "type": "table",
+     "x": -0.3,
+     "y": 0.5
+    },
+    {
+     "type": "table",
+     "x": 0.3,
+     "y": 0.5
+    },
+    {
+     "type": "umbrella",
+     "x": -0.3,
+     "y": 0.5,
+     "color": "#24345e"
+    },
+    {
+     "type": "umbrella",
+     "x": 0.3,
+     "y": 0.5,
+     "color": "#24345e"
+    },
+    {
+     "type": "plant",
+     "x": -0.48,
+     "y": 0.15
+    },
+    {
+     "type": "plant",
+     "x": 0.48,
+     "y": 0.15
+    }
+   ]
+  },
+  {
+   "plot": "S5",
+   "owner": "ミオ",
+   "name": "花屋 ミオ",
+   "floors": 1,
+   "width": 7.0,
+   "depth": 7.0,
+   "setback": 3.5,
+   "wall": "#ecc3bd",
+   "wall2": null,
+   "trim": "#f4efe6",
+   "roof": {
+    "type": "dome",
+    "color": "#2f5fa8"
+   },
+   "door": {
+    "color": "#f4efe6",
+    "arch": true,
+    "wide": false
+   },
+   "windows": {
+    "shape": "round",
+    "shutters": null,
+    "flowers": true,
+    "balcony": false
+   },
+   "awning": {
+    "color": "#d0413a",
+    "stripe": "#f4efe6"
+   },
+   "sign": {
+    "text": "FLORES MIO",
+    "color": "#d0413a",
+    "bg": "#f4efe6",
+    "hanging": false
+   },
+   "tiles": null,
+   "chimney": false,
+   "light": "warm",
+   "yard": [
+    {
+     "type": "flowerbox",
+     "x": -0.3,
+     "y": 0.3,
+     "color": "#b9a7cf"
+    },
+    {
+     "type": "flowerbox",
+     "x": 0.3,
+     "y": 0.3
+    },
+    {
+     "type": "fountain_small",
+     "x": 0.0,
+     "y": 0.6
+    },
+    {
+     "type": "bicycle",
+     "x": 0.38,
+     "y": 0.85,
+     "color": "#9fc0dc"
+    }
+   ]
+  },
+  {
+   "plot": "N5",
+   "owner": "ケン",
+   "name": "見晴らしの宿",
+   "floors": 4,
+   "width": 9,
+   "depth": 10,
+   "setback": 2.0,
+   "wall": "#c8714a",
+   "wall2": null,
+   "trim": "#f4efe6",
+   "roof": {
+    "type": "mirador",
+    "color": "#3d4552"
+   },
+   "door": {
+    "color": "#5b4330",
+    "arch": true,
+    "wide": false
+   },
+   "windows": {
+    "shape": "arch",
+    "shutters": "#7d8a4e",
+    "flowers": true,
+    "balcony": true
+   },
+   "awning": null,
+   "sign": {
+    "text": "POSADA DEL MIRAD",
+    "color": "#d4af37",
+    "bg": "#5b4330",
+    "hanging": false
+   },
+   "tiles": null,
+   "chimney": true,
+   "light": "cool",
+   "yard": [
+    {
+     "type": "lamp",
+     "x": -0.4,
+     "y": 0.5
+    },
+    {
+     "type": "barrel",
+     "x": 0.4,
+     "y": 0.5
+    }
+   ]
+  }
+ ]
+}
