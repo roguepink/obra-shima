@@ -616,6 +616,7 @@
       for (var i = 0; i < TICKS.length; i++) TICKS[i](dt, t);
     },
     night: function (n) { NIGHT.forEach(function (q) { q[0].emissiveIntensity = q[1] * n; }); if (TOWER && TOWER.night) TOWER.night(n); },
+    blockAt: function (x, y, g) { var o = []; for (var i = 0; i < BLOCK.length; i++) { var b = BLOCK[i], bb = b.bb; if (x < bb[0] || y < bb[1] || x > bb[2] || y > bb[3]) continue; if (g >= b.z0 - 0.5 && g <= b.z1 && b.f(x, y)) o.push([i, bb.map(function (v) { return +v.toFixed(1); }), +b.z0.toFixed(2), +b.z1.toFixed(2), b.tag || '']); } return o; },   // 確かめ用
     surf: function () { return SURF; }, kyoto: function () { return KYOTO; }, tower: function () { return TOWER; }, eiga: function () { return EIGA; }, umi: function () { return UMI; }, mayor2: function () { return MAYOR2; },
     info: function () { return { surf: SURF.length, block: BLOCK.length, tower: TOWER ? TOWER.info() : null, ride: !!RIDE }; }
   };

@@ -691,6 +691,21 @@
     for (var i = 0; i < BRIDGES.length; i++) { var b = BRIDGES[i], dx = x - b.x, dy = y - b.y; if (Math.abs(dx) > b.L || Math.abs(dy) > b.L) continue; var u = dx * b.c + dy * b.s, v = -dx * b.s + dy * b.c; if (Math.abs(u) < b.L / 2 + 0.15 && Math.abs(v) < b.W / 2 - 0.2) return b; }
     return null;
   }
+  var SH = null;
+  function onStreet(x, y) {   // 町の通り(W.cityst)の上か
+    if (!SH) { SH = {}; (W.cityst || []).forEach(function (st) { var P = st[0], hw = st[1] / 2 - 0.4; if (hw < 0.8) return; for (var i = 1; i < P.length; i++) { var a = P[i - 1], b = P[i]; if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 0.05) continue; var sg = [a[0], a[1], b[0], b[1], hw];
+      for (var gx = Math.floor((Math.min(a[0], b[0]) - hw) / 20); gx <= Math.floor((Math.max(a[0], b[0]) + hw) / 20); gx++) for (var gy = Math.floor((Math.min(a[1], b[1]) - hw) / 20); gy <= Math.floor((Math.max(a[1], b[1]) + hw) / 20); gy++) (SH[gx + ',' + gy] = SH[gx + ',' + gy] || []).push(sg); } }); }
+    var L = SH[Math.floor(x / 20) + ',' + Math.floor(y / 20)]; if (!L) return false;
+    for (var i = 0; i < L.length; i++) { var q = L[i], vx = q[2] - q[0], vy = q[3] - q[1], l2 = vx * vx + vy * vy, t = Math.max(0, Math.min(1, ((x - q[0]) * vx + (y - q[1]) * vy) / l2)); if (Math.hypot(q[0] + vx * t - x, q[1] + vy * t - y) < q[4]) return true; }
+    return false;
+  }
+  var BH = null;
+  function inBld(x, y) {      // 建物の中か(W.machi の四角。0.35m 大きめに見る)
+    if (!BH) { BH = {}; (W.machi || []).forEach(function (h) { var R = Math.hypot(h[2], h[3]) / 2 + 0.5; for (var gx = Math.floor((h[0] - R) / 20); gx <= Math.floor((h[0] + R) / 20); gx++) for (var gy = Math.floor((h[1] - R) / 20); gy <= Math.floor((h[1] + R) / 20); gy++) (BH[gx + ',' + gy] = BH[gx + ',' + gy] || []).push(h); }); }
+    var L = BH[Math.floor(x / 20) + ',' + Math.floor(y / 20)]; if (!L) return false;
+    for (var i = 0; i < L.length; i++) { var h = L[i], dx = x - h[0], dy = y - h[1], c = Math.cos(h[4]), sn = Math.sin(h[4]), u = dx * c + dy * sn, v = -dx * sn + dy * c; if (Math.abs(u) < h[2] / 2 + 0.35 && Math.abs(v) < h[3] / 2 + 0.35) return true; }
+    return false;
+  }
   P.walk = function (x, y, g) {
     if (!inCity(x, y)) return null;
     for (var i = 0; i < BLOCKS.length; i++) if (Math.hypot(x - BLOCKS[i].x, y - BLOCKS[i].y) < BLOCKS[i].r) return false;
@@ -705,6 +720,18 @@
       if (s.v < -r.d / 2 - 0.1) return null;
       if (s.v > -r.d / 2 + 0.05) return false;                                                                    // 壁
     }
+    return null;
+  };
+  // 歩く地図(walk.png)が「歩けない」と言ったときだけ 聞かれる(ほかの部品の「通れない」= 飾り・屋台などは そのまま効く)
+  P.walkSoft = function (x, y, g) {
+    if (!inCity(x, y)) return null;
+    for (var i = 0; i < BLOCKS.length; i++) if (Math.hypot(x - BLOCKS[i].x, y - BLOCKS[i].y) < BLOCKS[i].r) return null;
+    var ob = onBridge(x, y);
+    // 2026-12-14 ノブさん「普通に道が続いているように」: 石だたみの下が 溝で 低い所は、高さは石だたみ(6.03)なのに 歩く地図だけ「歩けない」になっていて、道の途中で止まった
+    //   → 石だたみの高さを返す所(P.ground と同じ決まり)は、建物の中でなければ 歩ける
+    if ((g === undefined || (g > 4 && g < 7.5)) && !ob && x > -470 && x < 460 && y > -470 && y < 360 && hT(x, y) < 5.95 && CANSEG.length && canalDist(x, y) > 0.3 && !inBld(x, y) && !shopAt(x, y)) return true;
+    // 同じく: 通りとして描かれている所(通りの中心線から 道幅の内がわ)で、建物・お店・運河でなければ 歩ける(歩く地図に 坂の計算のずれで 1m ほどの 見えない壁が残っていた)
+    if ((g === undefined || (g > 4 && g < 7.5)) && !ob && hT(x, y) >= 5.9 && onStreet(x, y) && (!CANSEG.length || canalDist(x, y) > 0.3) && !inBld(x, y) && !shopAt(x, y)) return true;
     return null;
   };
   P.ground = function (x, y, g) {

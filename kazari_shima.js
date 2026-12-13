@@ -359,9 +359,14 @@
       var s = k / n * acc, j = 0; while (j < segL.length - 1 && s > segL[j]) { s -= segL[j]; j++; }
       var a0 = pts[j], b0 = pts[j + 1], t = segL[j] ? s / segL[j] : 0, x = lerp(a0[0], b0[0], t), y = lerp(a0[1], b0[1], t), dx = b0[0] - a0[0], dy = b0[1] - a0[1], Ls = Math.hypot(dx, dy) || 1;
       var sd = zig ? (k % 2 ? 1 : -1) : 1, px = x + dy / Ls * side * sd, py = y - dx / Ls * side * sd, z = hz(px, py);
+      // 2026-12-14 ノブさん「少しでも止まるような形にしちゃダメ」: 柱が 道(階段の道など)の上に立って 通せんぼしていた → 道のはし(歩けない所の手前)まで 外へ寄せる
+      var openP = false;   // 広い所(道のはしが近くにない): 細い柱は 通せんぼにしない(よその道が 交わる所で 道のまん中に立つことがある)
+      if (H.canWalk && g(it, '柱', true)) { var ux = dy / Ls * sd, uy = -dx / Ls * sd, dd = side, zc = z + 0.2;
+        if (H.canWalk(px, py, zc) !== false) { while (dd < side + 5 && H.canWalk(x + ux * (dd + 0.7), y + uy * (dd + 0.7), zc) !== false) dd += 0.3; if (dd >= side + 5) { dd = side; openP = true; } }
+        px = x + ux * dd; py = y + uy * dd; z = hz(px, py); }
       if (z < g(it, '最低の高さ', 1.5)) { posts.push(null); continue; }      // 海の上には 柱を立てない
       posts.push([px, py, z + hgt]);
-      if (g(it, '柱', true)) { beam(B.s, [px, py, z], [px, py, z + hgt + 0.2], 0.1, C0.iron); block({ x: px, y: py, r: 0.25, z: z }); }
+      if (g(it, '柱', true)) { beam(B.s, [px, py, z], [px, py, z + hgt + 0.2], 0.1, C0.iron); if (!openP) block({ x: px, y: py, r: 0.25, z: z }); }
     }
     for (k = 1; k < posts.length; k++) { if (!posts[k - 1] || !posts[k]) continue; var kk = k; strand(catPts(posts[k - 1], posts[k], sag), 0.42, null, bs, kk % 3 ? 0 : 1, function (d, m) { return CC[(m + kk) % CC.length]; }); }
   }
@@ -881,6 +886,7 @@
   P.night = function (n) { night(n); };
   P.tick = function (dt) { try { tick(dt); } catch (e) { console.error('島じゅうのクリスマス tick', e); built = false; } };
   P.walk = function (x, y, gg) { return OBS.length ? walk(x, y, gg) : null; };
+  P.obsNear = function (x, y, r) { return OBS.filter(function (o) { return Math.hypot(o.x - x, o.y - y) < (r || 6); }).map(function (o) { return [+o.x.toFixed(2), +o.y.toFixed(2), o.r || [o.hw, o.hd], o.k || '']; }); };   // 確かめ用
   window.OBRA_PLUGINS = window.OBRA_PLUGINS || [];
   window.OBRA_PLUGINS.push(P);
   // 確かめ用

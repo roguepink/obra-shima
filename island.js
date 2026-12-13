@@ -87,7 +87,7 @@
     if (window.OBRA_chikei && chikeiReady) { var c = OBRA_chikei.walk(x, y, g); if (c !== null) return c; }   // タワー・迷路・新しい町
     var F = W.foot;   // 2026-11-30 総点検: 洞窟の前の木の橋の手すり(前は 手すりの外へ出て 2.4m 下の浜へ落ちられた)
     if (g !== undefined && g > F.top - 0.8 && x > F.x0 + 0.3 && x < F.x1 - 0.3 && Math.abs(y - F.y) > F.w / 2 - 0.3 && Math.abs(y - F.y) < F.w / 2 + 2.5) return false;
-    var k = px(x, y); if (k < 0 || WALK[k] <= 128) return false;
+    var k = px(x, y); if (k < 0 || WALK[k] <= 128) return plug('walkSoft', x, y, g) === true;   // 2026-12-14 歩く地図のずれ(通りの上の見えない壁)は 部品が「ここは通り」と答えれば歩ける
     if (WALK[k + 1] <= 60 && WALK[k + 2] <= 128 && hTerrain(x, y) < -0.25) { var fl = plug('ground', x, y, g); if (fl === null || fl < 0.3) return false; }   // 2026-11-30 総点検: 水の中(川・入り江・運河の底)には入らない(部品が床を置いている所は べつ)。歩く地図の岸のふちの1マスが 水の上まで はみ出していた
     return true;
   }
@@ -257,7 +257,7 @@
   // 差しこみ部品(2026-11-30): 空・山・名所・人・町 などは別のファイルで作り、ここに入る
   //   window.OBRA_PLUGINS.push({ name, build(host), time(name, L), night(n), tick(dt, tt), walk(x,y,g), ground(x,y,g), replacesMountain, replacesArena, replacesHub, mini(ctx, toPx, w), indoor(x,y,g) })   // mini = 右下の小さい地図に描く(2026-12-06)
   window.OBRA_PLUGINS = window.OBRA_PLUGINS || [];
-  function plug(fn, a, b, c) { var P = window.OBRA_PLUGINS; for (var i = 0; i < P.length; i++) { if (P[i][fn] && P[i]._ok) { try { var r = P[i][fn](a, b, c); if (r !== undefined && r !== null && (fn === 'walk' || fn === 'ground')) return r; } catch (e) { console.error(P[i].name, fn, e); } } } return null; }
+  function plug(fn, a, b, c) { var P = window.OBRA_PLUGINS; for (var i = 0; i < P.length; i++) { if (P[i][fn] && P[i]._ok) { try { var r = P[i][fn](a, b, c); if (r !== undefined && r !== null && (fn === 'walk' || fn === 'ground' || fn === 'walkSoft')) return r; } catch (e) { console.error(P[i].name, fn, e); } } } return null; }
   function plugHas(flag) { return window.OBRA_PLUGINS.some(function (q) { return q[flag]; }); }
   var glowMats = [];      // 夜に光るもの
   function glow(mat, k) { mat.userData.k = k; glowMats.push(mat); return mat; }

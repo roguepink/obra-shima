@@ -293,7 +293,7 @@
     // ================= 歩ける所 =================
     // 2026-12-05 岩の形から じかに作った「床の表」(chika_make.py)。床がある・頭の上が空いている・壁から少し離れている所だけ歩ける
     //   (前は 道の帯で決めていたので、岩のでっぱりの中に入って 外が丸見えになったり、見えている床に行けなかったりした)
-    var WG = KEI.walkgrid, WGO = null, WGH = null;
+    var WG = KEI.walkgrid, WGO = null, WGH = null, EIGA_GAPS = 0;
     (function () {
       var bc = atob(WG.cnt), nn = WG.nx * WG.ny, off = new Int32Array(nn + 1), t = 0;
       for (var q = 0; q < nn; q++) { off[q] = t; t += (bc.charCodeAt(q >> 2) >> ((q & 3) * 2)) & 3; }
@@ -322,6 +322,43 @@
       return out;
     }
     K.SURF.push({ bb: [WG.x0, WG.y0, WG.x0 + WG.s * (WG.nx - 1), WG.y0 + WG.s * (WG.ny - 1)], h: wgAt });
+    // 2026-12-14 ノブさん「少しでも止まるような形にしちゃダメ」: 床の表に 1m ほどの すき間がある道(壁ぞいに下りる道の段の切れ目など)を、
+    //   前後の床の高さで なだらかにつなぐ。道の中心線を 0.25m ずつ見て、床がない所だけ うめる(床がある所は さわらない)
+    var GAPS = [];
+    (KEI.walk && KEI.walk.paths || []).forEach(function (pp) {
+      if (pp.walk === false) return;
+      var A = pp.p[0], B = pp.p[1], L = Math.hypot(B[0] - A[0], B[1] - A[1]); if (L < 0.5) return;
+      var n = Math.ceil(L / 0.25), hs = [], miss = 0;
+      for (var i = 0; i <= n; i++) {
+        var t = i / n, x = A[0] + (B[0] - A[0]) * t, y = A[1] + (B[1] - A[1]) * t, z = A[2] + (B[2] - A[2]) * t, a = wgAt(x, y), h = null;
+        if (a) for (var k = 0; k < a.length; k++) if (Math.abs(a[k] - z) < 1.6 && (h === null || Math.abs(a[k] - z) < Math.abs(h - z))) h = a[k];
+        hs.push(h); if (h === null) miss++;
+      }
+      if (!miss || miss === hs.length) return;
+      for (i = 0; i <= n; i++) if (hs[i] === null) {
+        var i0 = i - 1; while (i0 >= 0 && hs[i0] === null) i0--;
+        var i1 = i + 1; while (i1 <= n && hs[i1] === null) i1++;
+        var h0 = i0 >= 0 ? hs[i0] : null, h1 = i1 <= n ? hs[i1] : null;
+        if (h0 === null && h1 === null) continue;
+        if (h0 === null || h1 === null) continue;          // 道のはし(行き止まり)は うめない
+        if (i1 - i0 > 24) continue;                         // 6m 以上 床がない所は 本当に ない(うめない)
+        for (var j = i0 + 1; j < i1; j++) hs[j] = h0 + (h1 - h0) * (j - i0) / (i1 - i0), hs[j] = { v: hs[j] };
+        i = i1;
+      }
+      var fill = []; for (i = 0; i <= n; i++) if (hs[i] && typeof hs[i] === 'object') fill.push([i / n, hs[i].v]);
+      if (fill.length) GAPS.push({ A: A, B: B, L: L, w: Math.max(1.2, (pp.w || 3) / 2 - 0.4), f: fill, n: n });
+    });
+    if (GAPS.length) K.SURF.push({ bb: [WG.x0, WG.y0, WG.x0 + WG.s * (WG.nx - 1), WG.y0 + WG.s * (WG.ny - 1)], h: function (x, y) {
+      var out = null;
+      for (var q = 0; q < GAPS.length; q++) {
+        var G = GAPS[q], vx = G.B[0] - G.A[0], vy = G.B[1] - G.A[1], t = ((x - G.A[0]) * vx + (y - G.A[1]) * vy) / (G.L * G.L);
+        if (t < -0.02 || t > 1.02) continue;
+        if (Math.abs(-(x - G.A[0]) * vy + (y - G.A[1]) * vx) / G.L > G.w) continue;
+        for (var k = 0; k < G.f.length; k++) if (Math.abs(G.f[k][0] - t) <= 0.6 / G.n + 0.5 / G.L) { (out = out || []).push(G.f[k][1]); break; }
+      }
+      return out;
+    } });
+    EIGA_GAPS = GAPS.length;
     // 大広間の床(2026-12-04 歩いて回れる自然の地形: うねり・段々の池・岩山。高さは chika_make.py が作った表)
     var HL = HALL.local, HG = HALL.hg, HGD = (function () { var b = atob(HG.cm), n = b.length >> 1, a = new Int16Array(n); for (var i = 0; i < n; i++) { var v = b.charCodeAt(i * 2) | (b.charCodeAt(i * 2 + 1) << 8); a[i] = v > 32767 ? v - 65536 : v; } return a; })();
     function hgAt(la, lb) {
@@ -1558,7 +1595,7 @@
       if (key === 'ugmound' && HALL.mound) { var m = HALL.mound.top; return { x: m[0] - 1.2, y: m[1], g: m[2], yaw: face(m[0], m[1], HALL.c[0], HALL.c[1]), pitch: 0.18 }; }
       return null;
     }
-    var API = { rooms: ROOMS, shops: SHOPS, arcade: ARC, casino: CAS, addLight: addLight, P: P, Lc: Lc, MX: MX, MY: MY, spot: spot, kei: KEI, hallFloor: hallFloor, cry: CRY,
+    var API = { gaps: function () { return EIGA_GAPS; }, rooms: ROOMS, shops: SHOPS, arcade: ARC, casino: CAS, addLight: addLight, P: P, Lc: Lc, MX: MX, MY: MY, spot: spot, kei: KEI, hallFloor: hallFloor, cry: CRY,
       info: function () { return { candles: CAND.length, rocks: ROCKS.length, stal: KEI.stal.length, lanterns: LANS.length }; },
       THREE: THREE, group: group, U: U, K: K, host: host, signTex: signTex, signAt: signAt, gems: gems, gemMat: gemMat, prismGeo: prismGeo, beadGeo: beadGeo,
       lightAt: lightAt, flameMat: flameMat, lanternGeo: lanternGeo, glassMatOf: glassMatOf, glowPoints: glowPoints, rockMat: rockMat, MAT_FORM: MAT_FORM, MAT_DECO: MAT_DECO, toMesh: toMesh, Geo: Geo, hex: hex, V: V, lumpyCone: lumpyCone };

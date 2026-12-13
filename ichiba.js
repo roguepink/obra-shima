@@ -984,8 +984,17 @@
         g.q2([tx, ty, z + h], [tx + Math.cos(a + 0.5) * 0.7, ty + Math.sin(a + 0.5) * 0.7, z + h + 0.3], [cx, cy, z + h - 1.3], [tx + Math.cos(a - 0.5) * 0.7, ty + Math.sin(a - 0.5) * 0.7, z + h + 0.3], col(f % 2 ? '#3f7a3a' : '#4f8a3f')); }
     }
     function flowers(x, y, z, r, cols) { box(g, x, y, z - 0.2, z + 0.45, r * 2, r * 2, x, col('#8a6a4a')); for (var i = 0; i < 7; i++) { var a = i * 2.4, rr = r * 0.6 * ((i % 3) / 3 + 0.3); blob(x + Math.cos(a) * rr, y + Math.sin(a) * rr, z + 0.6, 0.32, 0.3, col(cols[i % cols.length]), 4); } }
+    var LSEG = {};
+    K.lanes.forEach(function (ln) { var p = ln.p; for (var i = 1; i < p.length; i++) { var a = p[i - 1], b = p[i], k = Math.floor((a[0] + b[0]) / 20) + ',' + Math.floor((a[1] + b[1]) / 20); (LSEG[k] = LSEG[k] || []).push([a[0], a[1], b[0], b[1], Math.min(a[2], b[2]) / 2]); } });
+    function onLaneMid(x, y) {      // 路地の中心線から (道幅の半分 - 0.9m) より内がわ = 歩く人の通り道
+      var gx = Math.floor(x / 10), gy = Math.floor(y / 10);
+      for (var i = -2; i <= 2; i++) for (var j = -2; j <= 2; j++) { var L = LSEG[Math.floor((gx + i) / 1) + ',' + Math.floor((gy + j) / 1)]; if (!L) continue;
+        for (var k = 0; k < L.length; k++) { var q = L[k], vx = q[2] - q[0], vy = q[3] - q[1], l2 = vx * vx + vy * vy || 1, t = Math.max(0, Math.min(1, ((x - q[0]) * vx + (y - q[1]) * vy) / l2)); if (Math.hypot(q[0] + vx * t - x, q[1] + vy * t - y) < Math.max(0.9, q[4] - 0.9)) return true; } }
+      return false;
+    }
     K.trees.forEach(function (t, ti) {
       var x = t[0], y = t[1], D = DIST[t[3]], nm = D['木'][t[2] % D['木'].length], s = t[4], z = hT(x, y), court = t[5] === 1;
+      if (!court && onLaneMid(x, y)) { S.treeSkip = (S.treeSkip || 0) + 1; return; }   // 2026-12-14 ノブさん「少しでも止まるような形にしちゃダメ」: 路地のまん中の木は 植えない
       ROUND = !court;
       if (!court) { var tr = terraceAt(x, y); if (tr) z = tr.top; }
       NAMES[nm] = (NAMES[nm] || 0) + 1;

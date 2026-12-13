@@ -1376,6 +1376,7 @@
           for (var sl = 6; sl < len - 4; sl += 17) {
             var sd2 = (Math.floor(sl / 17) + i) % 2 ? 1 : -1, q = pt(sl, sd2 * (L.w / 2 - 0.3));
             for (var tries = 0; tries < 6 && DOORS.some(function (dp) { return Math.hypot(dp[0] - q[0], dp[1] - q[1]) < 2.2; }); tries++) q = pt(sl + (tries + 1) * 0.9, sd2 * (L.w / 2 - 0.3));      // 入口の前はさける
+            if (DOORS.some(function (dp) { return Math.hypot(dp[0] - q[0], dp[1] - q[1]) < 2.2; })) continue;      // 2026-12-14 よけきれないときは 立てない(入口をふさいで 入れない家があった)
             var zq = laneH(q[0], q[1], 1.5); if (zq === null) zq = hTerr(q[0], q[1]);
             post.addW(VW(q[0], q[1], zq + 1.35), Math.atan2(uy, ux), 0.13, 0.13, 2.7, [0.6, 0.55, 0.5]);
             lampI.addW(VW(q[0], q[1], zq + 2.9), Math.atan2(uy, ux), 0.36, 0.36, 0.42, null);

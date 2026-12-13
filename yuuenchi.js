@@ -193,7 +193,9 @@
 
   // ================= 島の形・橋・歩ける所 =================
   var CX, CY, RA, RB, NW, DP, DZ, BR = null, POP, FLOORC, EC, TICKS = [], RIDES = [], ATT = {}, SPOTS = {};
-  function rimPt(th, k) { var f = (1 + DP * Math.cos(NW * th)) * (k || 1); return [CX + RA * f * Math.cos(th), CY + RB * f * Math.sin(th)]; }
+  // k = ふちを 1 としたときの 中心からの割合。2026-12-14: 前は (k || 1) で、k = 0(まん中)が ふち(1)になっていた →
+  //   床のいちばん内がわの輪が「ふちから まん中近くまで」の 裏返しの大きな輪になり、ほかの床と同じ高さで重なって チカチカしていた
+  function rimPt(th, k) { var f = (1 + DP * Math.cos(NW * th)) * (k === undefined ? 1 : k); return [CX + RA * f * Math.cos(th), CY + RB * f * Math.sin(th)]; }
   // 床のふちから 内がわへ 何m か(だいたい。外はマイナス)。dodai_land.py の Y_IN と同じ式
   function inM(x, y) { var u = (x - CX) / RA, v = (y - CY) / RB, th = Math.atan2(v, u); return (1 + DP * Math.cos(NW * th) - Math.sqrt(u * u + v * v)) * Math.hypot(RA * Math.cos(th), RB * Math.sin(th)); }
   function brTL(x, y) { var dx = x - BR.ax, dy = y - BR.ay; return [(dx * BR.ux + dy * BR.uy) / BR.L, -dx * BR.uy + dy * BR.ux]; }
@@ -209,6 +211,10 @@
     for (var i = 0; i < a.length; i++) { var b = a[i], dx = x - b.x, dy = y - b.y; if (b.hw === undefined) { if (dx * dx + dy * dy < b.r * b.r) return true; } else { var u = dx * b.c + dy * b.s, v = -dx * b.s + dy * b.c; if (Math.abs(u) < b.hw && Math.abs(v) < b.hd) return true; } }
     return false;
   }
+  // 道も木も 入れない所(建物の中 = 四角)と、木だけ入れない所(乗り場のホーム = 太い線)。2026-12-14
+  var FORB = [], NOTREE = [];
+  function forbidR(x, y, w, d, deg) { var a = -(deg || 0) * D2R; FORB.push({ x: x, y: y, hw: w / 2, hd: d / 2, c: Math.cos(a), s: Math.sin(a) }); }
+  function inForb(x, y, m) { for (var i = 0; i < FORB.length; i++) { var b = FORB[i], dx = x - b.x, dy = y - b.y, u = dx * b.c + dy * b.s, v = -dx * b.s + dy * b.c; if (Math.abs(u) < b.hw + m && Math.abs(v) < b.hd + m) return true; } return false; }
   var RIDING = null;
   function walk(x, y, gg) {
     if (RIDING) return false;                                   // 乗り物に乗っている間は 動かされる
@@ -216,7 +222,7 @@
     var q = brTL(x, y), t = q[0], lat = Math.abs(q[1]), hw = BR.w / 2;
     if (t > -0.004 && t < 1 + 7 / BR.L && lat < hw + 2.2) {
       if (gg !== undefined && t < 1 && gg < brZ(t) - 2.4) return null;    // 橋の下の砂浜を歩いている
-      if (lat < hw - 0.55) return !blocked(x, y);                   // 2026-11-30 前は t>=0 だけで、橋のはしの手前 0.36m が 歩けない すき間になっていた(30cm ずつ歩くと 引っかかった)
+      if (lat < hw - 0.38) return !blocked(x, y);                   // 2026-12-14 手すりの柱(はしから 0.25m・太さ 0.09m)の すぐ手前まで歩ける(前は 0.55m 手前で止まり、道のはしが せまかった)。2026-11-30 前は t>=0 だけで、橋のはしの手前 0.36m が 歩けない すき間になっていた(30cm ずつ歩くと 引っかかった)
       if (t > 0.02 && t < 1) return false;                        // 橋の手すり
     }
     var m = inM(x, y);
@@ -260,7 +266,11 @@
   function white(c, k) { return mixc(c, [1, 1, 1], k); }
 
   // ================= 組み立て =================
-  var GATE, SU, SR, SL, PC, PR, RINGR, SG, READY = false, OK = false, MS = 0, FLOATS = [], JETS = null, GHOSTS = null, GHOST0 = [], BOBS = [], FIRE = null, matOver, matJet, SPOTOUT = null;
+  var GATE, SU, SR, SL, PC, PR, RINGR, SG, READY = false, OK = false, MS = 0, FLOATS = [], JETS = null, GHOSTS = null, GHOST0 = [], BOBS = [], FIRE = null, matFloor, matJet, SPOTOUT = null;
+  // 床の層(高さ と polygonOffset)。LB = 層ごとの まとめ袋(さいごに 1つずつ形にする = 描く回数が ふえない)
+  var LB = null, LZ = { f: 0.06, o: 0.07 }, LU = { f: -4, o: -6 };
+  function layerMat(units) { return new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: units }); }
+  function lz(k) { return DZ + LZ[k]; }
   function SP(s, lat) { return [GATE[0] + SU[0] * s + SR[0] * lat, GATE[1] + SU[1] * s + SR[1] * lat]; }
   function hdg(dx, dy) { return Math.atan2(dx, dy) / D2R; }          // データの向き → 度(北 = 0・東 = 90)
   function yawTo(fx, fy, tx, ty) { return Math.atan2(-(tx - fx), ty - fy); }   // three.js の向き(島の歩く向き)
@@ -280,7 +290,9 @@
     ROOT = new THREE.Group(); ROOT.name = 'yuuenchi'; H.scene.add(ROOT);
     KOMONO = new THREE.Group(); KOMONO.name = 'yuuenchi-komono'; ROOT.add(KOMONO);
     matS = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
-    matOver = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+    // 床にかさねる模様は 層に分ける(2026-12-14 チカチカ直し)。下から: 床 → 色の道 → 模様(通り・広場・輪・コース・建物の床・星・木の輪)。
+    //   同じ層の中では 色のちがう面が 重ならないように作り(色の道どうしは 同じ色なので 重なってよい)、層どうしは 高さを 0.5cm ずつ と polygonOffset で 必ず上の層が勝つ(遠くからでも ちらつかない)
+    matFloor = layerMat(-2); LB = { f: new Bag(), o: new Bag() };
     matG = glowMat(0.9); matGA = glowMat(0.9, 0.6);
     PMAT = makeBulbMat(); SG = new SignBag();
     var bp = D['橋']['点'];
@@ -290,6 +302,10 @@
     PC = D['広場']['中心']; PR = D['広場']['半径']; RINGR = D['広場']['パレードの道の半径'];
     var dl = Math.hypot(PC[0] - GATE[0], PC[1] - GATE[1]); SU = [(PC[0] - GATE[0]) / dl, (PC[1] - GATE[1]) / dl]; SR = [SU[1], -SU[0]]; SL = dl - RINGR - 3.5;
     EC0 = D['飾りを置ける場所']['イベントの広場'];
+    ROADS.push({ k: 'line', pts: [[BR.ax + BR.ux * 5, BR.ay + BR.uy * 5], [BR.bx, BR.by]], w: BR.w, name: 'にじの橋' });
+    ROADS.push({ k: 'line', pts: [SP(-5, 0), SP(SL, 0)], w: 9, name: 'にじいろ通り' });
+    ROADS.push({ k: 'ring', c: PC.slice(), r0: 0, r1: RINGR + 3.9, name: '広場とパレードの道' });
+    ROADS.push({ k: 'ring', c: EC0['中心'].slice(), r0: 0, r1: EC0['半径'], name: 'イベントの広場' });
     var parts = [['床', buildFloor], ['岸壁', buildWall], ['橋', buildBridge], ['門', buildGate], ['通り', buildStreet], ['広場', buildPlaza], ['パレード', buildParade]];
     parts.forEach(function (p) { var t1 = TRI; try { p[1](); } catch (e) { console.error('あそびの島', p[0], e); } TRI_PART[p[0]] = Math.round(TRI - t1); });
     var MK = { '観覧車': rideWheel, 'コースター': rideCoaster, 'フリーフォール': rideFall, 'メリーゴーラウンド': rideMerry, '空中ブランコ': rideSwing, 'コーヒーカップ': rideCup,
@@ -301,6 +317,7 @@
       TRI_PART[A['名前']] = Math.round(TRI - t1); NB_PART[A['名前']] = NB - nb1;
     });
     var t2 = TRI; try { buildDeco(); } catch (e) { console.error('あそびの島 木と花', e); } TRI_PART['木と花'] = Math.round(TRI - t2);
+    var t3 = TRI; ['f', 'o'].forEach(function (k) { LB[k].mesh(layerMat(LU[k]), ROOT, true); }); TRI_PART['床の模様'] = Math.round(TRI - t3);
     try { buildFire(); } catch (e) { console.error('あそびの島 花火', e); }
     // 看板の絵を1まいにして、看板をまとめて作る
     if (SIGN.cv) {
@@ -319,26 +336,40 @@
     for (k = 0; k < NR; k++) for (j = 0; j < NS; j++) {
       var r0 = k / NR, r1 = (k + 1) / NR, t0 = j / NS * TAU, t1 = (j + 1) / NS * TAU;
       var a = rimPt(t0, r0), b = rimPt(t0, r1), c = rimPt(t1, r1), d = rimPt(t1, r0);
-      var col = FLOORC[(k + Math.floor((j + k * 3) / 7)) % FLOORC.length];
-      B.quad([a[0], a[1], z], [b[0], b[1], z], [c[0], c[1], z], [d[0], d[1], z], mulc(col, ((j + k) & 1) ? 1 : 0.95));
+      var col = mulc(FLOORC[(k + Math.floor((j + k * 3) / 7)) % FLOORC.length], ((j + k) & 1) ? 1 : 0.95);
+      if (k === 0) B.tri([a[0], a[1], z], [b[0], b[1], z], [c[0], c[1], z], col);      // まん中は 三角形1つ(a と d は同じ点)
+      else B.quad([a[0], a[1], z], [b[0], b[1], z], [c[0], c[1], z], [d[0], d[1], z], col);
     }
-    B.mesh(matS, ROOT, true);
-    // にじいろ通り(門 → 広場): 横じまの にじ色
-    var zo = DZ + 0.06, n = 0;
-    for (var s = -6; s < SL; s += 2.5, n++) {
-      var a2 = SP(s, -4.5), b2 = SP(s, 4.5), c2 = SP(Math.min(SL, s + 2.5), 4.5), d2 = SP(Math.min(SL, s + 2.5), -4.5);
-      O.quad([a2[0], a2[1], zo], [b2[0], b2[1], zo], [c2[0], c2[1], zo], [d2[0], d2[1], zo], white(POP[n % POP.length], 0.12));
+    B.mesh(matFloor, ROOT, true);
+    // にじいろ通り(門 → 広場): 横じまの にじ色。橋のはしから始めて、広場がわは パレードの道の 外がわの ふち(円)に ぴったり合わせて 止める
+    //   (広場の模様と 同じ層で 描くので、重ならないように 円にそって 切る = チカチカしない・すき間は 5cm 以下)
+    var S2 = LB.o, zs = lz('o'), n = 0, dlP = Math.hypot(PC[0] - GATE[0], PC[1] - GATE[1]), RO2 = RINGR + 3.9 + 0.03;
+    function sEnd(l) { return dlP - Math.sqrt(RO2 * RO2 - l * l); }
+    function stripe(s0, s1, l0, l1, col) {
+      if (s1 <= sEnd(Math.min(Math.abs(l0), Math.abs(l1)))) { var a = SP(s0, l0), b = SP(s0, l1), c = SP(s1, l1), d = SP(s1, l0); S2.quad([a[0], a[1], zs], [b[0], b[1], zs], [c[0], c[1], zs], [d[0], d[1], zs], col); return; }
+      var m = Math.max(1, Math.ceil(Math.abs(l1 - l0) / 1.2));
+      for (var i = 0; i < m; i++) {
+        var la = lerp(l0, l1, i / m), lb = lerp(l0, l1, (i + 1) / m), ea = Math.min(s1, sEnd(la)), eb = Math.min(s1, sEnd(lb));
+        if (ea <= s0 + 0.01 && eb <= s0 + 0.01) continue;
+        var p = SP(s0, la), q = SP(s0, lb), r = SP(Math.max(s0, eb), lb), t = SP(Math.max(s0, ea), la);
+        S2.quad([p[0], p[1], zs], [q[0], q[1], zs], [r[0], r[1], zs], [t[0], t[1], zs], col);
+      }
     }
+    for (var s = -5; s < sEnd(4.85) - 0.01; s += 2.5, n++) {
+      var e2 = s + 2.5;
+      stripe(s, e2, -4.5, 4.5, white(POP[n % POP.length], 0.12));
+      stripe(s, e2, -4.85, -4.5, C('#ffffff')); stripe(s, e2, 4.5, 4.85, C('#ffffff'));      // 両はしの 白い線(にじの帯の ふち)
+    }
+    var O2 = LB.o, zo = lz('o');
     // にじの広場: 同じ中心の にじ色の輪
-    for (k = 0; k < 8; k++) (function (k) { ann(O, PC[0], PC[1], k * PR / 8, (k + 1) * PR / 8, 48, function (j) { return white(POP[(k + (j & 1)) % POP.length], 0.06 + 0.1 * (j & 1)); }, zo); })(k);
+    for (k = 0; k < 8; k++) (function (k) { ann(O2, PC[0], PC[1], k * PR / 8, (k + 1) * PR / 8, 48, function (j) { return white(POP[(k + (j & 1)) % POP.length], 0.06 + 0.1 * (j & 1)); }, zo); })(k);
     // パレードの道(黄色と白の だんだら)
-    ann(O, PC[0], PC[1], RINGR - 3.5, RINGR + 3.5, 80, function (j) { return (j & 1) ? C('#fff3c4') : C('#ffd23f'); }, zo);
-    ann(O, PC[0], PC[1], RINGR - 3.9, RINGR - 3.5, 80, function () { return C('#ff5d8f'); }, zo);
-    ann(O, PC[0], PC[1], RINGR + 3.5, RINGR + 3.9, 80, function () { return C('#ff5d8f'); }, zo);
+    ann(O2, PC[0], PC[1], RINGR - 3.5, RINGR + 3.5, 80, function (j) { return (j & 1) ? C('#fff3c4') : C('#ffd23f'); }, zo);
+    ann(O2, PC[0], PC[1], RINGR - 3.9, RINGR - 3.5, 80, function () { return C('#ff5d8f'); }, zo);
+    ann(O2, PC[0], PC[1], RINGR + 3.5, RINGR + 3.9, 80, function () { return C('#ff5d8f'); }, zo);
     // イベントの広場(星の形の しま)
-    ann(O, EC0['中心'][0], EC0['中心'][1], 0, EC0['半径'] - 1, 16, function (j) { return (j & 1) ? C('#fff0f6') : C('#ffb3d0'); }, zo);
-    ann(O, EC0['中心'][0], EC0['中心'][1], EC0['半径'] - 1, EC0['半径'], 48, function (j) { return (j & 1) ? C('#b07cff') : C('#ffd23f'); }, zo);
-    O.mesh(matOver, ROOT, true);
+    ann(O2, EC0['中心'][0], EC0['中心'][1], 0, EC0['半径'] - 1, 16, function (j) { return (j & 1) ? C('#fff0f6') : C('#ffb3d0'); }, zo);
+    ann(O2, EC0['中心'][0], EC0['中心'][1], EC0['半径'] - 1, EC0['半径'], 48, function (j) { return (j & 1) ? C('#b07cff') : C('#ffd23f'); }, zo);
   }
   // ---------- 岸壁(しましま)と ふちの手すり ----------
   function buildWall() {
@@ -465,7 +496,7 @@
     B.mesh(matS, ROOT); BG.mesh(matG, ROOT); BL.points(ROOT);
   }
   // ---------- にじいろ通り: 屋台・旗のひも・街灯 ----------
-  var STALLS = [], OVER = [];
+  var STALLS = [], OVER = [], ROADS = [];      // ROADS = 道として描いた所(歩ける地図の試しが読む)
   function stall(B, BG, BL, kind, x, y, deg, n) {
     var a = deg * D2R, fx = Math.sin(a), fy = Math.cos(a), rx = Math.cos(a), ry = -Math.sin(a), yw = -a, c1 = POP[n % POP.length], c2 = C('#ffffff');
     function W(lx, ly) { return [x + rx * lx + fx * ly, y + ry * lx + fy * ly]; }
@@ -667,12 +698,13 @@
     var i0 = Math.round(2 / ds), i1 = Math.round(33 / ds), im = Math.round(17 / ds);
     for (i = i0; i < i1; i++) {
       var a0 = off(i, -1.3), a1 = off(i, -4.2), b1 = off(i + 1, -4.2), b0 = off(i + 1, -1.3);
-      B.quad([a0[0], a0[1], DZ + 0.12], [a1[0], a1[1], DZ + 0.12], [b1[0], b1[1], DZ + 0.12], [b0[0], b0[1], DZ + 0.12], (Math.floor(i / 2) & 1) ? C('#fff3c4') : C('#ffd6ec'));
+      var zp = lz('o'); LB.o.quad([a0[0], a0[1], zp], [a1[0], a1[1], zp], [b1[0], b1[1], zp], [b0[0], b0[1], zp], (Math.floor(i / 2) & 1) ? C('#fff3c4') : C('#ffd6ec'));     // ホームの床(床の模様の層)
       var r0 = off(i, -4.4), r1 = off(i, 1.6), r2 = off(i + 1, 1.6), r3 = off(i + 1, -4.4);
       B.quad([r0[0], r0[1], DZ + 4.3], [r1[0], r1[1], DZ + 4.6], [r2[0], r2[1], DZ + 4.6], [r3[0], r3[1], DZ + 4.3], (Math.floor(i / 2) & 1) ? C('#ffffff') : C('#b07cff'));
       if ((i - i0) % 8 === 0) [-4.3, 1.6].forEach(function (lat) { var q = off(i, lat); cyl(B, q[0], q[1], DZ, 0.12, 0.12, 4.4, C('#ffffff'), 5); blkC(q[0], q[1], 0.3); });
     }
     var sgp = off(im, -4.5); sign(SG, A['名前'], '#b07cff', sgp[0], sgp[1], DZ + 5.2, 6.0, 1.3, hdg(-Lt[im].x, Lt[im].z), true);
+    var st0 = off(i0, -2.75), st1 = off(i1, -2.75); NOTREE.push([st0[0], st0[1], st1[0], st1[1], 4.5]);     // ホームの上には 木を置かない
     B.mesh(matS, ROOT); BR2.mesh(glowMat(0.7), ROOT); BL.points(ROOT);
     // 車両 5両
     var cars = [];
@@ -871,9 +903,12 @@
   function rideKart(A) {
     var V = A['線'].map(function (p) { return new THREE.Vector3(p[0], p[1], 0); }), curve = new THREE.CatmullRomCurve3(V, true, 'catmullrom', 0.5);
     var LK = curve.getLength(), NS = Math.ceil(LK / 1.0), P = curve.getSpacedPoints(NS); P.pop(); NS = P.length;
-    var ds = LK / NS, TT = [], i, O = new Bag(), B = new Bag(), BL = new Bulbs(), z = DZ + 0.06, mx = 0, my = 0;
+    var ds = LK / NS, TT = [], KAP = [], i, O = LB.o, B = new Bag(), BL = new Bulbs(), z = lz('o'), mx = 0, my = 0;
     for (i = 0; i < NS; i++) { var tn = P[(i + 1) % NS].clone().sub(P[(i - 1 + NS) % NS]).normalize(); TT.push(tn); mx += P[i].x / NS; my += P[i].y / NS; }
-    function E(i2, lat) { var p = P[i2 % NS], t = TT[i2 % NS]; return [p.x + t.y * lat, p.y - t.x * lat]; }
+    for (i = 0; i < NS; i++) { var ta = TT[(i - 2 + NS) % NS], tb = TT[(i + 2) % NS]; KAP[i] = (ta.x * tb.y - ta.y * tb.x) / (4 * ds); }     // 曲がりぐあい(左へ曲がると +)
+    // 2026-12-14 きついカーブの内がわは、コースのはしが うしろへ折れ返して 同じ高さで重なり(チカチカ)、ふちの赤白が ぐちゃぐちゃだった → 内がわだけ カーブの半径の 85% までに ちぢめる
+    function latC(i2, lat) { var m = 0; for (var d = -3; d <= 3; d++) { var kk = KAP[((i2 + d) % NS + NS) % NS]; if (kk * lat < 0 && Math.abs(kk) > m) m = Math.abs(kk); } return m > 0 && Math.abs(lat) > 0.85 / m ? (lat < 0 ? -1 : 1) * 0.85 / m : lat; }
+    function E(i2, lat) { i2 = ((i2 % NS) + NS) % NS; var p = P[i2], t = TT[i2], l = latC(i2, lat); return [p.x + t.y * l, p.y - t.x * l]; }
     for (i = 0; i < NS; i++) {
       var a = E(i, -3.5), b = E(i, 3.5), c = E(i + 1, 3.5), d = E(i + 1, -3.5);
       O.quad([a[0], a[1], z], [b[0], b[1], z], [c[0], c[1], z], [d[0], d[1], z], i < 3 ? ((i & 1) ? C('#ffffff') : C('#b07cff')) : C('#5d6378'));
@@ -881,7 +916,7 @@
       if (i % 3 === 0) { var q = E(i, 0); blkC(q[0], q[1], 4.6); }
       if (i % 4 === 0) [-4.8, 4.8].forEach(function (lat) { var q2 = E(i, lat); var ins = (q2[0] - mx) * (q2[0] - mx) + (q2[1] - my) * (q2[1] - my) < (P[i].x - mx) * (P[i].x - mx) + (P[i].y - my) * (P[i].y - my); if (!ins) { cyl(B, q2[0], q2[1], DZ, 0.35, 0.35, 0.55, (i / 4) % 2 ? C('#ffd23f') : C('#3ec1f3'), 8); BL.add(q2[0], q2[1], DZ + 0.7, EC[(i / 4) % EC.length], 0.18, 1, i); } });
     }
-    O.mesh(matOver, ROOT, true); B.mesh(matS, KOMONO); BL.points(ROOT);
+    B.mesh(matS, KOMONO); BL.points(ROOT);
     var karts = [];
     for (var k = 0; k < 5; k++) {
       var KB = new Bag(), col = POP[(k + 1) % POP.length];
@@ -891,7 +926,7 @@
       var km = KB.mesh(matS, ROOT); karts.push({ m: km, s: k * LK / 5, v: 7.2 + 0.6 * k });
     }
     function at(s1) { s1 = ((s1 % LK) + LK) % LK; var f = s1 / ds, a2 = Math.floor(f) % NS, b2 = (a2 + 1) % NS, u = f - Math.floor(f); return { x: lerp(P[a2].x, P[b2].x, u), y: lerp(P[a2].y, P[b2].y, u), t: TT[a2] }; }
-    function placeK(K) { var q = at(K.s); K.m.position.set(q.x, DZ + 0.06, -q.y); K.m.rotation.y = Math.atan2(q.t.y, q.t.x); }
+    function placeK(K) { var q = at(K.s); K.m.position.set(q.x, DZ + 0.08, -q.y); K.m.rotation.y = Math.atan2(q.t.y, q.t.x); }
     karts.forEach(placeK);
     var riding = false, dist = 0, out = [P[0].x - mx, P[0].y - my], ol = Math.hypot(out[0], out[1]);
     var bd = [P[0].x + out[0] / ol * 7.2, P[0].y + out[1] / ol * 7.2]; hubSign(A['名前'], '#7ed957', bd[0] + 2.5, bd[1] + 1.5, hdg(out[0], out[1])); reg(A, [mx, my], bd, hdg(out[0], out[1]));
@@ -963,8 +998,9 @@
     var s3 = L(9, 8.35); sign(SG, 'でぐち', '#ff8fb8', s3[0], s3[1], DZ + 4.4, 2.6, 0.62, deg, false);
     // 中: うす紫に光る板・暗い床
     [[-12, 0, 90], [-6, -1, 90], [0, 1, 90], [6, -1, 90], [12, 0, 90], [-3, -8, 0], [3, -8, 0]].forEach(function (p, k) { var q = L(p[0] + (p[2] === 90 ? (p[0] > 0 ? -0.25 : 0.25) : 0), p[1] + (p[2] === 0 ? 0.25 : 0)); box(BA, q[0], q[1], DZ + 2.4, p[2] === 90 ? 0.06 : 1.4, p[2] === 90 ? 1.4 : 0.06, 1.0, k % 2 ? C('#9a6aff') : C('#6affc8'), -deg * D2R); });
-    var f0 = L(-12, -8), f1 = L(12, -8), f2 = L(12, 8), f3 = L(-12, 8); O.quad([f0[0], f0[1], DZ + 0.07], [f1[0], f1[1], DZ + 0.07], [f2[0], f2[1], DZ + 0.07], [f3[0], f3[1], DZ + 0.07], C('#241532'));
-    B.mesh(matS, ROOT); BI.mesh(matS, ROOT); BG.mesh(matG, ROOT); BA.mesh(matGA, ROOT); O.mesh(matOver, ROOT, true);
+    var f0 = L(-12, -8), f1 = L(12, -8), f2 = L(12, 8), f3 = L(-12, 8), zf = lz('o'); LB.o.quad([f0[0], f0[1], zf], [f1[0], f1[1], zf], [f2[0], f2[1], zf], [f3[0], f3[1], zf], C('#241532'));
+    forbidR(x, y, 25.5, 17.5, deg);                     // 建物の中には 色の道も 木も 入れない
+    B.mesh(matS, ROOT); BI.mesh(matS, ROOT); BG.mesh(matG, ROOT); BA.mesh(matGA, ROOT);
     // おばけ(顔なし・手は2本)。中に 8・屋根のまわりに 3
     var gl = [[-9, -2, 2.0], [-3, 0, 2.3], [3, -1, 2.1], [9, 0, 2.2], [-9, 5, 2.2], [3, 5, 1.9], [-3, -6.5, 2.2], [9, -6.5, 2.4], [-5, 2, H7 + 2.5], [5, 0, H7 + 3.5], [0, 9.5, 5.8]];
     var GG = ghostGeo(); GHOSTS = new THREE.InstancedMesh(GG.geo(), matGA, gl.length); GHOSTS.frustumCulled = false; ROOT.add(GHOSTS); TRI += (gl.length - 1) * GG.i.length / 3;
@@ -982,9 +1018,9 @@
     WL.wall(B, -10, -8, -10, 8, H5, out, 0.4); WL.wall(B, 10, -8, 10, 8, H5, out, 0.4);
     var mc = [C('#a8dcff'), C('#ffbfe0'), C('#bff5c8'), C('#ffe9a0')];
     // 中の床: 水色と白の市松もよう(外の床と ちがう所にいると分かる)
-    var MO = new Bag();
-    for (var gx = -10; gx < 10; gx += 2) for (var gy = -8; gy < 8; gy += 2) { var c0 = L(gx, gy), c1 = L(gx + 2, gy), c2 = L(gx + 2, gy + 2), c3 = L(gx, gy + 2), cc = ((gx + gy) / 2) & 1 ? C('#ffffff') : C('#9fd8ff'); MO.quad([c0[0], c0[1], DZ + 0.07], [c1[0], c1[1], DZ + 0.07], [c2[0], c2[1], DZ + 0.07], [c3[0], c3[1], DZ + 0.07], cc); }
-    MO.mesh(matOver, ROOT, true);
+    var MO = LB.o, zm = lz('o');
+    for (var gx = -10; gx < 10; gx += 2) for (var gy = -8; gy < 8; gy += 2) { var c0 = L(gx, gy), c1 = L(gx + 2, gy), c2 = L(gx + 2, gy + 2), c3 = L(gx, gy + 2), cc = ((gx + gy) / 2) & 1 ? C('#ffffff') : C('#9fd8ff'); MO.quad([c0[0], c0[1], zm], [c1[0], c1[1], zm], [c2[0], c2[1], zm], [c3[0], c3[1], zm], cc); }
+    forbidR(x, y, 21.5, 17.5, deg);
     [[-2, 4, -2, 8], [2, 4, 2, 8], [-10, 4, -5, 4], [5, 4, 10, 4], [-6, 0, 10, 0], [-6, -4, -6, 0], [-6, -4, 6, -4], [2, -4, 2, -1.5]].forEach(function (s, k) { WL.wall(M, s[0], s[1], s[2], s[3], 3.6, mc[k % mc.length], 0.3); });
     var cz = L(0, 0); box(B, cz[0], cz[1], DZ + 4.0, 20, 16, 0.3, C('#cfe6ff'), -deg * D2R);
     box(B, cz[0], cz[1], DZ + H5 + 0.2, 20.8, 16.8, 0.4, C('#3ec1f3'), -deg * D2R);
@@ -1023,24 +1059,184 @@
   // ================= 木・花だん・色の道・パラソル(あいている所を にぎやかに) =================
   function segD(px, py, ax, ay, bx, by) { var dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy, t = L2 ? clamp(((px - ax) * dx + (py - ay) * dy) / L2, 0, 1) : 0; return Math.hypot(px - ax - dx * t, py - ay - dy * t); }
   function freeAt(x, y, r) { if (blocked(x, y)) return false; for (var k = 0; k < 8; k++) if (blocked(x + r * Math.cos(k * TAU / 8), y + r * Math.sin(k * TAU / 8))) return false; return true; }
+  // ================= 色の道(広場・通り → 乗り物の乗り場・建物の入口と出口) =================
+  // 2026-12-14 作りかえ: 前は 広場から まっすぐの線で、乗り物や建物を 突きぬけていた(道なのに 途中で止まる)。
+  //   今は 1m のマス目で「道の幅 + すきま」が とれる所だけを通る いちばん近い道を さがし、まっすぐに なおしてから 描く。
+  //   道の色は 全部 同じ色(重なっても チカチカしない)。道ごとの色は まん中の 小さな星で見せる(星どうしは 重ならない)
+  var PW = 4.2, PATHC = null;
+  function buildPaths(PATHS, GOALS) {
+    PATHC = C('#fff3df');
+    var G = 1.0, HC = PW / 2 + 0.25;
+    var x0 = CX - RA * (1 + DP) - 2, y0 = CY - RB * (1 + DP) - 2, nx = Math.ceil(2 * RA * (1 + DP) / G) + 5, ny = Math.ceil(2 * RB * (1 + DP) / G) + 5, N = nx * ny;
+    var ec = EC0['中心'], er = EC0['半径'], RO = RINGR + 3.9, SE = SL + 3.9;
+    function cx(i) { return x0 + (i % nx + 0.5) * G; } function cy(i) { return y0 + (Math.floor(i / nx) + 0.5) * G; }
+    function stL(x, y) { var dx = x - GATE[0], dy = y - GATE[1]; return [dx * SU[0] + dy * SU[1], dx * SR[0] + dy * SR[1]]; }   // 通りの (s, 横)
+    // 1. 通れるマス(道の幅の半分 + 0.25m の すきまが とれる所)
+    var free = new Uint8Array(N), i, j;
+    for (i = 0; i < N; i++) {
+      var x = cx(i), y = cy(i), q;
+      if (inM(x, y) < HC + 1.6) continue;
+      if (Math.hypot(x - PC[0], y - PC[1]) < RO) continue;                       // 広場とパレードの道(そこは もう道)
+      if (Math.hypot(x - ec[0], y - ec[1]) < er + 0.5) continue;                  // イベントの広場
+      q = stL(x, y); if (q[0] > -6 && q[0] < SE && Math.abs(q[1]) < 4.85) continue;   // にじいろ通り
+      if (inForb(x, y, HC)) continue;
+      free[i] = 1;
+    }
+    BLK.forEach(function (b) {
+      var R = b.r + HC, ia = Math.max(0, Math.floor((b.x - R - x0) / G)), ib = Math.min(nx - 1, Math.floor((b.x + R - x0) / G)), ja = Math.max(0, Math.floor((b.y - R - y0) / G)), jb = Math.min(ny - 1, Math.floor((b.y + R - y0) / G));
+      for (var jj = ja; jj <= jb; jj++) for (var ii = ia; ii <= ib; ii++) {
+        var k2 = jj * nx + ii; if (!free[k2]) continue;
+        var dx = x0 + (ii + 0.5) * G - b.x, dy = y0 + (jj + 0.5) * G - b.y;
+        if (b.hw === undefined) { if (dx * dx + dy * dy < (b.r + HC) * (b.r + HC)) free[k2] = 0; }
+        else { var u = dx * b.c + dy * b.s, v = -dx * b.s + dy * b.c; if (Math.abs(u) < b.hw + HC && Math.abs(v) < b.hd + HC) free[k2] = 0; }
+      }
+    });
+    // 2. 出発のマス = 広場の輪 か 通り に となりあうマス。そこから 全部のマスへの 道のりを 一度に はかる
+    var dist = new Float64Array(N).fill(1e9), prev = new Int32Array(N).fill(-1), start = new Int32Array(N).fill(-1), H = [];
+    function push(k2, d) { H.push([d, k2]); var n = H.length - 1; while (n > 0) { var p = (n - 1) >> 1; if (H[p][0] <= H[n][0]) break; var t = H[p]; H[p] = H[n]; H[n] = t; n = p; } }
+    function pop() { var top = H[0], last = H.pop(); if (H.length) { H[0] = last; var n = 0; for (;;) { var l = 2 * n + 1, r = l + 1, m = n; if (l < H.length && H[l][0] < H[m][0]) m = l; if (r < H.length && H[r][0] < H[m][0]) m = r; if (m === n) break; var t = H[m]; H[m] = H[n]; H[n] = t; n = m; } } return top; }
+    for (i = 0; i < N; i++) {
+      if (!free[i]) continue;
+      var x1 = cx(i), y1 = cy(i), dP = Math.hypot(x1 - PC[0], y1 - PC[1]), q1 = stL(x1, y1);
+      if (dP < RO + 1.2) { dist[i] = 0; start[i] = i; push(i, 0); }
+      else if (q1[0] > 4 && q1[0] < SL && Math.abs(q1[1]) < 4.85 + 1.2) { dist[i] = 0.5; start[i] = i; push(i, 0.5); }
+    }
+    var NB = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.4142], [1, -1, 1.4142], [-1, 1, 1.4142], [-1, -1, 1.4142]];
+    while (H.length) {
+      var top = pop(), k0 = top[1]; if (top[0] > dist[k0]) continue;
+      var ci = k0 % nx, cj = (k0 - ci) / nx;
+      for (j = 0; j < 8; j++) {
+        var ni = ci + NB[j][0], nj = cj + NB[j][1]; if (ni < 0 || nj < 0 || ni >= nx || nj >= ny) continue;
+        var k3 = nj * nx + ni; if (!free[k3]) continue;
+        if (j >= 4 && (!free[cj * nx + ni] || !free[nj * nx + ci])) continue;      // ななめは 両どなりも 通れるときだけ
+        var nd = dist[k0] + NB[j][2] * G; if (nd < dist[k3]) { dist[k3] = nd; prev[k3] = k0; start[k3] = start[k0]; push(k3, nd); }
+      }
+    }
+    // まっすぐ通れるか(道の幅 h の半分 + すきま を、0.5m ごとに たしかめる)
+    function clearAt(x, y, h) { if (blocked(x, y) || inForb(x, y, h)) return false; for (var a = 0; a < 8; a++) if (blocked(x + h * Math.cos(a * TAU / 8), y + h * Math.sin(a * TAU / 8))) return false; return true; }
+    // endM = 行き先の手前 endM m は 幅を見ない(看板は 乗り物の さくの すぐ前に立っている)。ev = イベントの広場へ入ってよい
+    function lineOK(a, b, h, endM, ev) {
+      var L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / 0.5));
+      for (var s = 0; s <= n; s++) {
+        var t = s / n, x = lerp(a[0], b[0], t), y = lerp(a[1], b[1], t), near = endM && (1 - t) * L < endM;
+        if (near ? blocked(x, y) : !clearAt(x, y, h)) return false;
+        if (inM(x, y) < (near ? 1.6 : h + 1.6)) return false;
+        if (!ev && Math.hypot(x - ec[0], y - ec[1]) < er + h) return false;
+      }
+      return true;
+    }
+    // 3. 行き先(乗り場の看板・建物の入口と出口・イベントの広場のふち)。近いものは 1つにまとめる
+    var goals = [];
+    function addG(p, endR) { if (!p) return; for (var g = 0; g < goals.length; g++) if (Math.hypot(goals[g].p[0] - p[0], goals[g].p[1] - p[1]) < 5) return; goals.push({ p: [p[0], p[1]], endR: endR }); }
+    RIDES.forEach(function (r) { addG(r.board, 0); });
+    for (var a in ATT) { addG(ATT[a].front, 0); addG(ATT[a].exit, 0); }
+    var eu = Math.hypot(PC[0] - ec[0], PC[1] - ec[1]); addG([ec[0] + (PC[0] - ec[0]) / eu * (er - 0.6), ec[1] + (PC[1] - ec[1]) / eu * (er - 0.6)], 1);
+    goals.forEach(function (g) { GOALS.push(g.p); });
+    goals.forEach(function (g, gi) {
+      var gx = g.p[0], gy = g.p[1];
+      if (Math.hypot(gx - PC[0], gy - PC[1]) < RO + 1) return;                    // 広場の中
+      var q2 = stL(gx, gy); if (q2[0] > -6 && q2[0] < SE && Math.abs(q2[1]) < 6.5) return;   // 通りの すぐ横
+      // 行き先の近くで、道のりが いちばん短くなる「通れるマス」(そこから行き先まで まっすぐ行けること)
+      var best = -1, bd = 1e9, hb = 0, R2 = 12;
+      for (var jj = Math.floor((gy - R2 - y0) / G); jj <= Math.floor((gy + R2 - y0) / G); jj++) for (var ii = Math.floor((gx - R2 - x0) / G); ii <= Math.floor((gx + R2 - x0) / G); ii++) {
+        if (ii < 0 || jj < 0 || ii >= nx || jj >= ny) continue;
+        var k4 = jj * nx + ii; if (!free[k4] || dist[k4] >= 1e8) continue;
+        var px = cx(k4), py = cy(k4), dd = Math.hypot(px - gx, py - gy); if (dd > R2) continue;
+        var cost = dist[k4] + dd * 1.6; if (cost >= bd) continue;
+        var hh = 0; [PW / 2, 1.7, 1.4].some(function (h) { if (lineOK([px, py], [gx, gy], h, h + 0.4, g.endR)) { hh = h; return true; } return false; });
+        if (!hh) continue; best = k4; bd = cost; hb = hh;
+      }
+      if (best < 0) { console.warn('あそびの島 色の道: 行き先に つながらない', gx.toFixed(1), gy.toFixed(1)); return; }
+      // マスを たどって 出発点まで
+      var chain = [], k5 = best; while (k5 >= 0) { chain.push([cx(k5), cy(k5)]); if (prev[k5] < 0) break; k5 = prev[k5]; }
+      chain.reverse();
+      var s0 = chain[0], dP2 = Math.hypot(s0[0] - PC[0], s0[1] - PC[1]), first;
+      if (dP2 < RO + 1.3) first = [PC[0] + (s0[0] - PC[0]) / dP2 * (RO - 0.8), PC[1] + (s0[1] - PC[1]) / dP2 * (RO - 0.8)];      // 輪の下から 始める(すき間なし)
+      else { var q3 = stL(s0[0], s0[1]); first = SP(q3[0], (q3[1] < 0 ? -1 : 1) * 3.6); }                                      // 通りの下から 始める
+      var pts = [first].concat(chain);
+      // まっすぐに なおす(通れるかぎり 遠くの点まで 1本の線にする)
+      var out = [pts[0]], cur = 0;
+      while (cur < pts.length - 1) {
+        var nxt = cur + 1;
+        for (var jb = pts.length - 1; jb > cur + 1; jb--) if (lineOK(pts[cur], pts[jb], cur === 0 ? PW / 2 - 0.4 : PW / 2)) { nxt = jb; break; }
+        out.push(pts[nxt]); cur = nxt;
+      }
+      var main = out, wM = PW, wA = 2 * hb, end = [gx, gy], last = main[main.length - 1];
+      if (g.endR) { var el = Math.hypot(gx - last[0], gy - last[1]); end = [gx + (gx - last[0]) / el * 1.2, gy + (gy - last[1]) / el * 1.2]; }    // 広場の中まで すこし入れる(広場の層が上)
+      drawPath(main, wM, gi, true, true);
+      if (g.endR) drawPath([last, end], wA, gi, false, false);
+      else drawTip(last, end, wA, 1.6);                                  // 乗り場・入口へは 先が 細くなる 矢じるしの形
+      for (var m = 1; m < main.length; m++) PATHS.push([main[m - 1][0], main[m - 1][1], main[m][0], main[m][1]]);
+      PATHS.push([last[0], last[1], gx, gy]);
+      ROADS.push({ k: 'line', pts: main.map(function (p) { return [p[0], p[1]]; }), w: wM, name: '色の道' + gi });
+      ROADS.push({ k: 'line', pts: [[last[0], last[1]], [gx, gy]], w: wA, w1: g.endR ? wA : 1.6, name: '色の道' + gi + 'の先' });
+    });
+  }
+  var MARKS = [];
+  // 道を描く(角は 丸くつなぐ)。star = まん中に 星をならべる
+  function drawPath(pts, w, gi, star, cap) {
+    var zf = lz('f'), zd = lz('o');
+    function band(Bg, z, ww, col) {
+      for (var m = 1; m < pts.length; m++) {
+        var a = pts[m - 1], b = pts[m], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1e-3) continue;
+        var rx = (b[1] - a[1]) / L * ww / 2, ry = -(b[0] - a[0]) / L * ww / 2;
+        Bg.quad([a[0] + rx, a[1] + ry, z], [b[0] + rx, b[1] + ry, z], [b[0] - rx, b[1] - ry, z], [a[0] - rx, a[1] - ry, z], col);
+      }
+      for (m = 1; m < pts.length - (cap ? 0 : 1); m++) disc(Bg, pts[m][0], pts[m][1], ww / 2, z, col, 8);
+    }
+    band(LB.f, zf, w, PATHC);
+    if (!star) return;
+    var col = POP[gi % POP.length];
+    for (var m = 1; m < pts.length; m++) {
+      var a = pts[m - 1], b = pts[m], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      for (var s = 2.2; s < L - 1.0; s += 3.4) {
+        var x = lerp(a[0], b[0], s / L), y = lerp(a[1], b[1], s / L);
+        if (Math.hypot(x - PC[0], y - PC[1]) < RINGR + 5) continue;
+        var dxg = x - GATE[0], dyg = y - GATE[1], sg = dxg * SU[0] + dyg * SU[1], lg = dxg * SR[0] + dyg * SR[1];
+        if (sg > -6 && sg < SL + 4 && Math.abs(lg) < 4.85 + 0.8) continue;                                   // 通りの模様の上には 置かない(同じ層)
+        if (Math.hypot(x - EC0['中心'][0], y - EC0['中心'][1]) < EC0['半径'] + 0.8 || inForb(x, y, 0.8)) continue;
+        if (MARKS.some(function (p) { return Math.hypot(p[0] - x, p[1] - y) < 1.6; })) continue;
+        if (NOTREE.some(function (c) { return segD(x, y, c[0], c[1], c[2], c[3]) < c[4] + 0.6; })) continue;
+        MARKS.push([x, y]); starAt(LB.o, x, y, 0.55, zd, col, Math.atan2(b[1] - a[1], b[0] - a[0]));
+      }
+    }
+  }
+  function drawTip(a, b, w0, w1) {
+    var L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.05) return;
+    var ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L;
+    function tz(Bg, z, e, col) { var p = [a[0] + uy * (w0 / 2 + e), a[1] - ux * (w0 / 2 + e)], q = [b[0] + uy * (w1 / 2 + e), b[1] - ux * (w1 / 2 + e)], r = [b[0] - uy * (w1 / 2 + e), b[1] + ux * (w1 / 2 + e)], t = [a[0] - uy * (w0 / 2 + e), a[1] + ux * (w0 / 2 + e)]; Bg.quad([p[0], p[1], z], [q[0], q[1], z], [r[0], r[1], z], [t[0], t[1], z], col); }
+    tz(LB.f, lz('f'), 0, PATHC);
+  }
+  function disc(Bg, x, y, r, z, col, n) { for (var k = 0; k < n; k++) { var t0 = k / n * TAU, t1 = (k + 1) / n * TAU; Bg.tri([x, y, z], [x + r * Math.cos(t0), y + r * Math.sin(t0), z], [x + r * Math.cos(t1), y + r * Math.sin(t1), z], col); } }
+  function starAt(Bg, x, y, r, z, col, a0) { for (var k = 0; k < 5; k++) { var t0 = a0 + k / 5 * TAU, t1 = t0 + TAU / 10, t2 = t0 + TAU / 5; Bg.tri([x, y, z], [x + r * Math.cos(t0), y + r * Math.sin(t0), z], [x + r * 0.45 * Math.cos(t1), y + r * 0.45 * Math.sin(t1), z], col); Bg.tri([x, y, z], [x + r * 0.45 * Math.cos(t1), y + r * 0.45 * Math.sin(t1), z], [x + r * Math.cos(t2), y + r * Math.sin(t2), z], col); } }
+
   var TREES = [];
   function buildDeco() {
     gridBuild();
-    var rr = mulberry(4242), O = new Bag(), B = new Bag(), PATHS = [], keep = [], k;
-    var goals = RIDES.map(function (r) { return r.board; });
-    for (var a in ATT) { if (ATT[a].front) goals.push(ATT[a].front); if (ATT[a].exit) goals.push(ATT[a].exit); }
-    goals.push(EC0['中心']);
-    // 広場の輪から 乗り物へ: 色の道(とぎれとぎれの しま)
-    goals.forEach(function (g, gi) {
-      var dx = g[0] - PC[0], dy = g[1] - PC[1], L = Math.hypot(dx, dy); if (L < RINGR + 8) return;
-      var ux = dx / L, uy = dy / L, s0 = RINGR + 3.9, s1 = L - 1.5, rx = uy, ry = -ux, w = 2.1, n = 0;
-      if (Math.abs(wrapPi(Math.atan2(dy, dx) - Math.atan2(-SU[1], -SU[0]))) < 0.2) return;     // 通りと同じ向き
-      PATHS.push([PC[0] + ux * s0, PC[1] + uy * s0, g[0], g[1]]);
-      for (var s = s0; s < s1; s += 2.2, n++) {
-        var e = Math.min(s1, s + 2.2), c = (n & 1) ? C('#fff6e0') : white(POP[gi % POP.length], 0.1);
-        O.quad([PC[0] + ux * s - rx * w, PC[1] + uy * s - ry * w, DZ + 0.06], [PC[0] + ux * s + rx * w, PC[1] + uy * s + ry * w, DZ + 0.06], [PC[0] + ux * e + rx * w, PC[1] + uy * e + ry * w, DZ + 0.06], [PC[0] + ux * e - rx * w, PC[1] + uy * e - ry * w, DZ + 0.06], c);
+    var rr = mulberry(4242), O = LB.o, B = new Bag(), PATHS = [], goals = [], keep = [], k;
+    buildPaths(PATHS, goals);
+    var TBL = new Bulbs();
+    // 色の道の わきの 小さな街灯(白い柱・色の帽子・あかり)。道の外がわ 0.55m に 10m ごと、左右かわりばんこ。2026-12-14
+    var LAMPS = [], lampCone = new THREE.ConeGeometry(0.26, 0.3, 5, 1, true);
+    PATHS.forEach(function (sg, pi) {
+      var L = Math.hypot(sg[2] - sg[0], sg[3] - sg[1]); if (L < 6) return;
+      var ux = (sg[2] - sg[0]) / L, uy = (sg[3] - sg[1]) / L;
+      for (var s = 4; s < L - 2; s += 10) {
+        var sd = ((Math.round(s / 10) + pi) & 1) ? 1 : -1, x = sg[0] + ux * s + uy * sd * (PW / 2 + 0.55), y = sg[1] + uy * s - ux * sd * (PW / 2 + 0.55);
+        if (Math.hypot(x - PC[0], y - PC[1]) < RINGR + 6 || Math.hypot(x - EC0['中心'][0], y - EC0['中心'][1]) < EC0['半径'] + 1.5) continue;
+        var dxg = x - GATE[0], dyg = y - GATE[1], sgS = dxg * SU[0] + dyg * SU[1], lgS = dxg * SR[0] + dyg * SR[1];
+        if (sgS > -6 && sgS < SL + 4 && Math.abs(lgS) < 6) continue;
+        if (inM(x, y) < 3 || inForb(x, y, 0.8) || !freeAt(x, y, 0.7)) continue;
+        if (PATHS.some(function (o) { return segD(x, y, o[0], o[1], o[2], o[3]) < PW / 2 + 0.35; })) continue;
+        if (LAMPS.some(function (q) { return Math.hypot(q[0] - x, q[1] - y) < 5; })) continue;
+        LAMPS.push([x, y]); var hc = POP[(pi + LAMPS.length) % POP.length];
+        cyl(LB.o, x, y, DZ, 0.06, 0.05, 2.5, C('#ffffff'), 5, true);          // 床の模様と 同じ形に入れる(島じゅうに ちらばるので、別の形にすると 描く回数が ふえる)
+        LB.o.add(lampCone, mat(x, y, DZ + 2.62, 1, 1, 1), hc);
+        TBL.add(x, y, DZ + 2.4, C('#fff1c4'), 0.32, 0);
+        blkC(x, y, 0.1);
       }
     });
+    gridBuild();
     function ok(x, y, r) {
       if (inM(x, y) < 2.6 + r) return false;
       if (Math.hypot(x - BR.bx, y - BR.by) < 14) return false;
@@ -1048,8 +1244,10 @@
       if (Math.hypot(x - PC[0], y - PC[1]) < RINGR + 5 + r) return false;
       if (Math.hypot(x - EC0['中心'][0], y - EC0['中心'][1]) < EC0['半径'] + 2 + r) return false;
       for (var i = 0; i < goals.length; i++) if (Math.hypot(x - goals[i][0], y - goals[i][1]) < 6.5 + r) return false;
-      for (i = 0; i < PATHS.length; i++) if (segD(x, y, PATHS[i][0], PATHS[i][1], PATHS[i][2], PATHS[i][3]) < 3.0 + r) return false;
+      for (i = 0; i < PATHS.length; i++) if (segD(x, y, PATHS[i][0], PATHS[i][1], PATHS[i][2], PATHS[i][3]) < PW / 2 + 1.2 + r) return false;
       for (i = 0; i < keep.length; i++) if (Math.hypot(x - keep[i][0], y - keep[i][1]) < r + keep[i][2] + 1.2) return false;
+      if (inForb(x, y, r)) return false;
+      for (i = 0; i < NOTREE.length; i++) if (segD(x, y, NOTREE[i][0], NOTREE[i][1], NOTREE[i][2], NOTREE[i][3]) < NOTREE[i][4] + r) return false;
       return freeAt(x, y, r + 0.6);
     }
     // パラソルのテーブル(広場のまわり)
@@ -1068,13 +1266,13 @@
       if (!ok(q[0], q[1], 1.3 * sc)) continue;
       keep.push([q[0], q[1], 1.3 * sc]); TREES.push([q[0], q[1], sc, Math.floor(rr() * 3), Math.floor(rr() * POP.length)]);
     }
-    var tk = new THREE.CylinderGeometry(0.16, 0.22, 1, 6, 6); tk.translate(0, 0.5, 0);
+    var tk = new THREE.CylinderGeometry(0.16, 0.22, 1, 6, 4, true); tk.translate(0, 0.5, 0);
     var tkB = new Bag(); tkB.add(tk, new THREE.Matrix4(), stripeY([C('#ffffff'), C('#ff8fb4')], 0.25));
     var shapes = [new THREE.IcosahedronGeometry(1, 1), new THREE.ConeGeometry(1, 1, 12), new THREE.CylinderGeometry(1, 1, 0.22, 18)];
     var TI = new THREE.InstancedMesh(tkB.geo(), matS, TREES.length); TI.castShadow = true; KOMONO.add(TI);
     var CI = shapes.map(function (gm, kind) { var m = new THREE.InstancedMesh(gm, new THREE.MeshLambertMaterial({ color: 0xffffff }), TREES.filter(function (t) { return t[3] === kind; }).length || 1); m.castShadow = true; m.count = 0; ROOT.add(m); return m; });
-    var LI = new THREE.InstancedMesh(new THREE.TorusGeometry(0.62, 0.12, 4, 18), new THREE.MeshLambertMaterial({ color: 0xffffff }), TREES.filter(function (t) { return t[3] === 2; }).length || 1); LI.count = 0; KOMONO.add(LI);
-    var col3 = new THREE.Color(), cnt = [0, 0, 0], TBL = new Bulbs();
+    var LI = new THREE.InstancedMesh(new THREE.TorusGeometry(0.62, 0.12, 3, 16), new THREE.MeshLambertMaterial({ color: 0xffffff }), TREES.filter(function (t) { return t[3] === 2; }).length || 1); LI.count = 0; KOMONO.add(LI);
+    var col3 = new THREE.Color(), cnt = [0, 0, 0];
     TREES.forEach(function (t, i) {
       var x = t[0], y = t[1], s = t[2], kind = t[3], c = POP[t[4]], hT = (kind === 2 ? 3.4 : 2.6) * s;
       _m4.compose(_p.set(x, DZ, -y), _q.identity(), _s.set(s, hT, s)); TI.setMatrixAt(i, _m4);
@@ -1087,12 +1285,15 @@
       }
       M.setMatrixAt(j, _m4); var cc = kind === 1 ? white(c, 0.25) : c; col3.setRGB(cc[0], cc[1], cc[2]); M.setColorAt(j, col3); M.count = cnt[kind];
       blkC(x, y, 0.35);
-      if (i % 2 === 0) ann(O, x, y, 0.5, 1.9 * s, 12, function (n) { return POP[(n + i) % POP.length]; }, DZ + 0.06);
+      if (i % 2 === 0) {                                   // 木の根もとの 色の輪(となりの輪と 重ならない大きさに = チカチカしない)
+        var rg = 1.9 * s; TREES.forEach(function (t2, i2) { if (i2 !== i && i2 % 2 === 0) rg = Math.min(rg, Math.hypot(t2[0] - x, t2[1] - y) / 2 - 0.05); });
+        if (rg > 0.8) ann(O, x, y, 0.5, rg, 12, function (n) { return POP[(n + i) % POP.length]; }, lz('o'));
+      }
       var zr = kind === 0 ? DZ + hT + 1.0 * s : (kind === 1 ? DZ + hT + 0.4 * s : DZ + hT + 0.2 * s), rl = kind === 0 ? 1.75 * s : (kind === 1 ? 1.4 * s : 0.4 * s);
       for (var b = 0; b < 8; b++) { var ba = b / 8 * TAU + i; TBL.add(x + Math.cos(ba) * rl, y + Math.sin(ba) * rl, zr + (b % 2) * 0.35 * s, EC[(b + i) % EC.length], 0.13, 0); }
     });
     CI.concat([TI, LI]).forEach(function (m) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; m.computeBoundingSphere(); TRI += m.count * (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3; });
-    O.mesh(matOver, ROOT, true); B.mesh(matS, KOMONO); TBL.points(ROOT);
+    B.mesh(matS, KOMONO); TBL.points(ROOT);
   }
 
   // ================= 花火(点・音なし・夜だけ) =================
@@ -1209,7 +1410,7 @@
     TT += dt;
     for (var i = 0; i < RIDES.length; i++) { var r = RIDES[i]; try { r.anim(RIDING && RIDING.R === r ? dt * RIDING.fast : dt); } catch (e) { console.error('あそびの島', r.name, e); } }
     if (RIDING) rideTick();
-    FLOATS.forEach(function (f) { var a = f.a0 + TT * 0.045; f.g.position.set(PC[0] + RINGR * Math.cos(a), DZ + 0.06, -(PC[1] + RINGR * Math.sin(a))); f.g.rotation.y = a + Math.PI / 2; });
+    FLOATS.forEach(function (f) { var a = f.a0 + TT * 0.045; f.g.position.set(PC[0] + RINGR * Math.cos(a), DZ + 0.08, -(PC[1] + RINGR * Math.sin(a))); f.g.rotation.y = a + Math.PI / 2; });
     if (JETS) {
       var x = JETS.userData.x, y = JETS.userData.y;
       for (var k = 0; k < 13; k++) { var a2 = k / 13 * TAU, h = 0.4 + 3.2 * Math.max(0, Math.sin(TT * 1.6 + k * 0.52)) * (0.6 + 0.4 * Math.sin(TT * 0.37)); setInst(JETS, k, x + Math.cos(a2) * 4.6, y + Math.sin(a2) * 4.6, DZ + 0.5, 0, 1); JETS.getMatrixAt(k, _m4); _m4.scale(_s.set(1, h, 1)); JETS.setMatrixAt(k, _m4); }
@@ -1259,7 +1460,8 @@
     fast: function (k) { if (RIDING) RIDING.fast = k; },
     off: function () { if (RIDING) rideEnd(true); },
     fire: function (t) { if (FIRE) FIRE.manual = t === undefined ? null : t; },
-    blocked: function (x, y) { return blocked(x, y); }, inM: function (x, y) { return inM(x, y); }
+    blocked: function (x, y) { return blocked(x, y); }, inM: function (x, y) { return inM(x, y); },
+    roads: function () { return ROADS; }
   };
   window.OBRA_yuuenchi = function () { API.spots = SPOTOUT; return API; };
 })();
