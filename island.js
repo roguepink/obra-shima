@@ -84,7 +84,7 @@
       var cv = document.createElement('canvas'); cv.width = r[2].width; cv.height = r[2].height;
       var cx = cv.getContext('2d'); cx.drawImage(r[2], 0, 0);
       WALK = cx.getImageData(0, 0, cv.width, cv.height).data;
-      say('島を組み立てています…'); ySet('ku', 0, '島を組み立てています…');
+      if (!YOMI) say('島を組み立てています…'); ySet('ku', 0, '島を組み立てています…');
       setTimeout(function () {
         try { build(r[3], r[4], function () {
           try { keiryou(); } catch (e) { console.error(e); }
