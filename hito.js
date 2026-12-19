@@ -13,6 +13,9 @@
   var H = null, DATA = null, PEOPLE = [], NIGHT = 0, TIME = 'day', BODY_MAT = null, LANT_MAT = null, HALO_TEX = null;
   var TALK_R = 6, SHOW_R = 140, LABEL_R = 22, LABEL_W = 1.05;   // 話しかけられる近さ・描く近さ・名前の札を出す近さ(m)
   var near = null, talk = null, turn = null, ui = null;
+  // 撮影モード: アドレスに ?satsuei=1 → 住民・社員・屋台の店の人(?mise=1 なら 店の人だけ残す)・吹き出し・画面の札を 全部消す(アニメのキャラを画像で入れるため)
+  var SATSUEI = /[?&]satsuei=1/.test(location.search), MISE = /[?&]mise=1/.test(location.search);
+  var CROWD = [], CROWDQ = [];       // 「まとめて描く人」(話しかけない人。屋台の店の人など)。1つの形に まとめる = ほかの部品(ほかの人のアバター)もここに寄せられる
 
   // 設計図は、島を組み立てる前から読みはじめておく
   var dataP = fetch('hito.json?t=' + Date.now()).then(function (r) { if (!r.ok) throw new Error('hito.json'); return r.json(); });
@@ -321,12 +324,51 @@
       H.scene.add(root);
       tris += md.tris;
       PEOPLE.push({ d: d, i: i, root: root, body: body, label: label, lan: lan, x: at.x, y: at.y, z: at.g, home: at.face, ang: at.face, sc: sc,
-        labelY: label.position.y, ph: Math.random() * 10, nod: 0, hop: 0, shake: 0, r: 0.45 * sc, tris: md.tris });
+        orig: { x: at.x, y: at.y, g: at.g, face: at.face }, labelY: label.position.y, ph: Math.random() * 10, nod: 0, hop: 0, shake: 0, r: 0.45 * sc, tris: md.tris });
     });
     console.log('hito: ' + PEOPLE.length + ' 人・三角形 ' + tris);
-    applyNight();
+    applyNight(); relocate(); flushCrowd();
   }
 
+  // ---------- 夜は浜へ(「浜の夜」を書いた人だけ。花火の浜で 屋台や花火を楽しむ) ----------
+  function beachAt(p) {
+    var b = p.d['浜の夜']; if (!b) return null;
+    if (!p.beach) {
+      var z = null; try { var hm = window.OBRA_hamabe && window.OBRA_hamabe(); if (hm && hm.ground) z = hm.ground(b['x'], b['y']); } catch (e) { z = null; }
+      if (z === null || z === undefined) z = H.ground(b['x'], b['y'], b['高さ']) + (b['足す高さ'] || 0);
+      var c = (b['向き'] || 0) * Math.PI / 180;
+      p.beach = { x: b['x'], y: b['y'], g: z, face: Math.atan2(Math.sin(c), -Math.cos(c)) };
+    }
+    return p.beach;
+  }
+  function relocate() {
+    PEOPLE.forEach(function (p) {
+      if (!p.d['浜の夜'] || (talk && talk.p === p)) return;
+      var to = TIME === 'night' ? beachAt(p) : p.orig; if (!to || p.at === to) return;
+      p.at = to; p.x = to.x; p.y = to.y; p.z = to.g; p.home = to.face; p.ang = to.face;
+      p.root.position.set(to.x, to.g, -to.y); p.root.rotation.y = to.face;
+    });
+  }
+  // まとめて描く人: list = [{ look: 見た目, x, y, z, face, size }]。話しかけない・動かない。1つの形(1回の描画)にする
+  function buildCrowd(c) {
+    var T = H.THREE, Pp = [], Nn = [], Cc = [], sx = 0, sy = 0;
+    c.list.forEach(function (m) {
+      var md = buildModel(T, { '見た目': m.look || {} }), g = md.mesh.geometry, pa = g.attributes.position.array, na = g.attributes.normal.array, ca = g.attributes.color.array;
+      var sc = ((m.look && m.look['大きさ']) || 1) * (m.size || 1), co = Math.cos(m.face || 0), si = Math.sin(m.face || 0), i;
+      for (i = 0; i < pa.length; i += 3) {
+        var x = pa[i] * sc, y = pa[i + 1] * sc, z = pa[i + 2] * sc;
+        Pp.push(m.x + x * co + z * si, m.z + y, -m.y - x * si + z * co);
+        Nn.push(na[i] * co + na[i + 2] * si, na[i + 1], -na[i] * si + na[i + 2] * co); Cc.push(ca[i], ca[i + 1], ca[i + 2]);
+      }
+      sx += m.x; sy += m.y; g.dispose();
+    });
+    var g2 = new T.BufferGeometry();
+    g2.setAttribute('position', new T.Float32BufferAttribute(Pp, 3)); g2.setAttribute('normal', new T.Float32BufferAttribute(Nn, 3)); g2.setAttribute('color', new T.Float32BufferAttribute(Cc, 3)); g2.computeBoundingSphere();
+    var mesh = new T.Mesh(g2, BODY_MAT); mesh.name = 'まとめて描く人: ' + c.name; mesh.frustumCulled = true; H.scene.add(mesh);
+    c.mesh = mesh; c.cx = sx / c.list.length; c.cy = sy / c.list.length; c.tris = Pp.length / 9;
+    console.log('hito: まとめて描く人 ' + c.name + ' ' + c.list.length + ' 人・三角形 ' + c.tris);
+  }
+  function flushCrowd() { if (!BODY_MAT) return; while (CROWDQ.length) { var c = CROWDQ.shift(); try { buildCrowd(c); CROWD.push(c); } catch (e) { console.error('hito: まとめて描く人', e); } } }
   function applyNight() {
     PEOPLE.forEach(function (p) { if (p.lan) p.lan.g.visible = NIGHT > 0.3; });
     if (BODY_MAT) BODY_MAT.emissiveIntensity = NIGHT;
@@ -356,6 +398,7 @@
     '#hitoBox .hnx { color: #1a1408; background: var(--gold) !important; font-weight: 700; padding: 8px 18px !important; }',
     'body.hito-talk #pad, body.hito-talk #mini, body.hito-talk #hitoBtn, body.hito-talk #hint, body.hito-talk #ownerBtn { display: none !important; }',
     'body.photo #hitoBtn, body.photo #hitoBox, body.photo #hitoGift { display: none !important; }',
+    'body.satsuei #hint, body.satsuei #kyoBtn, body.satsuei #kyoPane, body.satsuei #hamabeFW, body.satsuei #ownerBtn, body.satsuei #kimari, body.satsuei #hitoBtn { display: none !important; }',
     '#hitoGift { position: absolute; inset: 0; z-index: 8; display: grid; place-items: center; padding: 20px; background: radial-gradient(ellipse at 50% 55%, rgba(60,20,20,.55), rgba(5,8,18,.85)); }',
     '#hitoGift .card { width: min(360px, 100%); border-radius: 22px; padding: 26px 20px 20px; text-align: center; display: grid; gap: 10px; background: var(--panel-solid); border: 1px solid var(--gold); }',
     '#hitoGift .gi { font-size: 84px; line-height: 1.1; cursor: pointer; border: 0; background: transparent; animation: hitoBounce 1.1s ease-in-out infinite; }',
@@ -567,13 +610,14 @@
   // ---------- 毎コマ ----------
   var frame = 0, tmp = null;
   function tick(dt, tt) {
+    if (CROWD.length) { var cp = H.getPos(); CROWD.forEach(function (c) { if (c.mesh) c.mesh.visible = (!SATSUEI || (MISE && c.mise)) && Math.hypot(cp.x - c.cx, cp.y - c.cy) < (c.lim || 160); }); }
     if (!PEOPLE.length) return;
     var T = H.THREE, cam = H.camera, pos = H.getPos(), walk = pos.view === 'walk';
     if (!tmp) tmp = new T.Vector3();
     var best = null, bd = 1e9;
     for (var i = 0; i < PEOPLE.length; i++) {
       var p = PEOPLE[i], dx = pos.x - p.x, dy = pos.y - p.y, d = Math.sqrt(dx * dx + dy * dy), dz = Math.abs(pos.g - p.z);
-      var vis = d < SHOW_R && dz < 40; p.root.visible = vis;
+      var vis = !SATSUEI && d < SHOW_R && dz < 40; p.root.visible = vis;
       if (!vis) continue;
       if (walk && d < TALK_R && dz < 3 && d < bd) { best = p; bd = d; }
       // こちらを向く(近いとき)・はなれたら元の向きへ
@@ -593,8 +637,9 @@
       if (p.lan && p.lan.g.visible) { var f = 0.85 + 0.1 * Math.sin(tt * 11 + p.ph) + 0.05 * Math.sin(tt * 23 + p.ph * 3); p.lan.halo.material.opacity = 0.55 * NIGHT * f; p.lan.halo.scale.setScalar(0.52 + 0.08 * f); }
       // 名前の札(近いときだけ)
       var lo = d < LABEL_R && dz < 6 && !(talk && talk.p === p) ? Math.min(1, (LABEL_R - d) / 5, (d - 3.2) / 1.5) : 0;   // 遠すぎず、近すぎない時だけ(近いと顔にかぶるので消す)
-      p.label.visible = lo > 0.01; p.label.material.opacity = lo;
-      var big = p === near ? 1.12 : 1; p.label.scale.set(LABEL_W * big, LABEL_W * 120 / 320 * big, 1);
+      var fwk = Math.max(0, Math.min(1, ((window.OBRA_FWK === undefined ? 1 : window.OBRA_FWK) - 0.3) / 0.7)), fws = 0.55 + 0.45 * fwk;       // 花火の最中は 名前の札も 小さく・うすく
+      p.label.visible = lo > 0.01; p.label.material.opacity = lo * (0.5 + 0.5 * fwk);
+      var big = (p === near ? 1.12 : 1) * fws; p.label.scale.set(LABEL_W * big, LABEL_W * 120 / 320 * big, 1);
       p.label.position.y = p.labelY + 0.05 * Math.sin(tt * 2 + p.ph);
     }
     // 話しかけられる人
@@ -640,10 +685,11 @@
     name: 'hito',
     build: function (host) {
       H = host; buildUI();
+      if (SATSUEI && document.body) document.body.classList.add('photo', 'satsuei');
       dataP.then(function (j) { DATA = j; try { buildPeople(); } catch (e) { console.error('hito', e); } })
         .catch(function (e) { console.error('hito: 設計図 hito.json を読めませんでした', e); });
     },
-    time: function (name, L) { TIME = name; NIGHT = L.night; applyNight(); if (talk) { /* 話のとちゅうは そのまま */ } },
+    time: function (name, L) { TIME = name; NIGHT = L.night; applyNight(); relocate(); if (talk) { /* 話のとちゅうは そのまま */ } },
     tick: function (dt, tt) { tick(dt, tt); },
     walk: function (x, y, g) { return walkHook(x, y, g); }
   });
@@ -658,6 +704,8 @@
       var a = p.home, fx = Math.sin(a), fz = Math.cos(a), x = p.x + fx * (dist || 3), y = p.y - fz * (dist || 3);
       __obra.at(x, y, Math.atan2(-(p.x - x), p.y - y), -0.05, p.z); return true;
     },
-    ready: function () { return PEOPLE.length > 0; }
+    ready: function () { return PEOPLE.length > 0; },
+    addCrowd: function (name, list, opt) { CROWDQ.push({ name: name, list: list, mise: !!(opt && opt.mise), lim: opt && opt.lim }); flushCrowd(); },      // まとめて描く人を足す(店の人・ほかの人のアバターなど)
+    satsuei: function () { return SATSUEI; }
   };
 })();

@@ -84,7 +84,7 @@
   // ================= 電球(点)をためる =================
   // 1個 = 位置・色・[大きさ m, ばらつき, 種類, 線の上の位置]・[となりまでの間かく, 点灯の遅れ 秒]
   // 種類: 0 = ゆらぐ / 1 = 線にそって光が走る / 2 = しずく / 3 = 星(ずっと明るい) / 4 = 飾り玉(息をする) / 5 = 天の川(ゆっくり流れる)
-  //       6 = 火・ランタン(ゆらめく) / 7 = 火の粉(のぼる。線の上の位置 = のぼる高さ)
+  //       6 = 火・ランタン(ゆらめく) / 7 = 火の粉(のぼる。線の上の位置 = のぼる高さ) / 8 = きらめき(ゆっくり・ランダム・波のように。ときどき十字に光る。2026-12-18 浜の星あかり道)
   function BL() { this.p = []; this.c = []; this.i = []; this.e = []; }
   var cur = null, EVC = [0, 0], EVD = 0;
   function bulb(x, y, z, c, sz, kind, s, sp, dl) {
@@ -297,8 +297,9 @@
   function bText(it, B) {
     var x = it['位置'][0], y = it['位置'][1], a = ang(it), z = gz(it), hgt = g(it, '大きさ', 1.2), zb = g(it, '下', 2.5), Wd = g(it, '幅', 10);
     if (g(it, '柱', true)) {
-      [-1, 1].forEach(function (sd) { var q = L(x, y, a, sd * Wd / 2, 0); beam(B.s, [q[0], q[1], z], [q[0], q[1], z + zb + hgt * 1.3], 0.18, C0.iron); block({ x: q[0], y: q[1], r: 0.35, z: z }); });
-      var q1 = L(x, y, a, -Wd / 2, 0), q2 = L(x, y, a, Wd / 2, 0); beam(B.s, [q1[0], q1[1], z + zb + hgt * 1.3], [q2[0], q2[1], z + zb + hgt * 1.3], 0.12, C0.iron);
+      var pcol = it['柱の色'] ? col(it['柱の色']) : C0.iron;          // 柱の色(竹・流木など 浜らしい色にしたいとき)。なければ 黒い鉄
+      [-1, 1].forEach(function (sd) { var q = L(x, y, a, sd * Wd / 2, 0); beam(B.s, [q[0], q[1], z], [q[0], q[1], z + zb + hgt * 1.3], 0.18, pcol); block({ x: q[0], y: q[1], r: 0.35, z: z }); });
+      var q1 = L(x, y, a, -Wd / 2, 0), q2 = L(x, y, a, Wd / 2, 0); beam(B.s, [q1[0], q1[1], z + zb + hgt * 1.3], [q2[0], q2[1], z + zb + hgt * 1.3], 0.12, pcol);
     }
     textBulbs(it['文字'], x, y, z + zb + hgt * 0.5, a, hgt, col(g(it, '色', '#fff0c8')), Wd * 0.92);
   }
@@ -544,7 +545,7 @@
       for (i = 0; ok && i < skipC.length; i++) { var c = skipC[i]; if (Math.hypot(x - c[0], y - c[1]) < c[2]) ok = false; }
       if (!ok) continue;
       var big = seed() < 0.08, nb = seed() < 0.3 ? 3 : 1;           // ときどき 3つ ならぶ(小さな灯りの集まり)
-      for (var k = 0; k < nb; k++) bulb(x + (seed() - 0.5) * 3 * (nb > 1), y + (seed() - 0.5) * 3 * (nb > 1), z + 0.25 + seed() * 0.5, CC[Math.floor(seed() * CC.length)], big ? 0.2 : 0.1, big ? 3 : 0, 0, 4, EVD + seed() * 5);
+      for (var k = 0; k < nb; k++) bulb(x + (seed() - 0.5) * 3 * (nb > 1), y + (seed() - 0.5) * 3 * (nb > 1), z + 0.25 + seed() * 0.5, CC[Math.floor(seed() * CC.length)], big ? 0.2 : 0.1, big ? 3 : g(it, '光り方', 0), 0, 4, EVD + seed() * 5);
       put++;
     }
   }
@@ -773,9 +774,9 @@
       vertexShader: [
         'uniform float uTime, uScale, uOn, uOnT, uMinPx, uMaxPx, uFogN, uFogF, uBright, uFar;',
         'attribute vec3 aCol; attribute vec4 aInf; attribute vec2 aEx;',
-        'varying vec3 vCol; varying float vA; varying float vFog; varying float vK;',
+        'varying vec3 vCol; varying float vA; varying float vFog; varying float vK; varying float vTw;',
         'void main(){',
-        '  vec3 p = position; float sz = aInf.x, ph = aInf.y, kd = aInf.z, s = aInf.w, b;',
+        '  vec3 p = position; float sz = aInf.x, ph = aInf.y, kd = aInf.z, s = aInf.w, b, tw = 0.0;',
         '  if (kd < 0.5) b = 0.72 + 0.28 * sin(uTime * (1.2 + ph * 2.6) + ph * 40.0) + step(0.94, ph) * 0.6 * pow(max(0.0, sin(uTime * 3.1 + ph * 90.0)), 12.0);',
         '  else if (kd < 1.5) b = 0.5 + 0.7 * pow(0.5 + 0.5 * sin(s * 0.55 - uTime * 2.4), 4.0);',
         '  else if (kd < 2.5) { float f = fract(uTime * 0.42 + ph); b = 0.25 + 1.5 * exp(-pow((s - f * 1.4 + 0.2) * 7.0, 2.0)); }',
@@ -783,22 +784,24 @@
         '  else if (kd < 4.5) b = 0.75 + 0.35 * sin(uTime * 0.9 + ph * 6.3);',
         '  else if (kd < 5.5) b = 0.5 + 0.22 * sin(uTime * (0.4 + ph) + ph * 50.0) + 0.85 * pow(0.5 + 0.5 * sin(s * 0.028 - uTime * 0.55 + ph * 0.5), 10.0);',
         '  else if (kd < 6.5) b = 0.88 + 0.16 * sin(uTime * 8.0 + ph * 30.0) * sin(uTime * 5.3 + ph * 11.0);',
-        '  else { float f = fract(uTime * (0.3 + ph * 0.35) + ph); p.y += f * s; p.x += sin(uTime * 2.0 + ph * 20.0) * 0.35 * f; p.z += cos(uTime * 1.7 + ph * 13.0) * 0.35 * f; b = 1.5 * (1.0 - f) * (1.0 - f); }',
+        '  else if (kd < 7.5) { float f = fract(uTime * (0.3 + ph * 0.35) + ph); p.y += f * s; p.x += sin(uTime * 2.0 + ph * 20.0) * 0.35 * f; p.z += cos(uTime * 1.7 + ph * 13.0) * 0.35 * f; b = 1.5 * (1.0 - f) * (1.0 - f); }',
+        '  else { float w = 0.5 + 0.5 * sin(dot(p.xz, vec2(0.083, 0.057)) - uTime * 0.30 + ph * 1.9); float fl = pow(max(0.0, sin(uTime * (0.16 + ph * 0.38) + ph * 83.0)), 28.0); tw = max(pow(w, 9.0) * 0.85, fl); b = 0.10 + 1.55 * tw; }',
         '  float t0 = uOnT - aEx.y; float on = uOn * smoothstep(0.0, 0.8, t0); b += 0.9 * exp(-max(t0, 0.0) * 2.2) * step(0.0, t0);',
         '  vec4 mv = modelViewMatrix * vec4(p, 1.0); float d = max(-mv.z, 0.1);',
         '  float px = sz * uScale / d;',
         '  vA = on * clamp(px / uMinPx, 0.5, 1.0) * clamp(aEx.x * uScale / d / uMinPx, (kd > 4.5 && kd < 5.5) ? 0.45 : 0.15, 1.0) * ((kd > 4.5 && kd < 5.5) || aEx.x > 2.0 ? 1.0 : mix(1.0, uFar, smoothstep(250.0, 1300.0, d)));   // 遠くでは 重なって明るくなりすぎないように(天の川と まばらな星は そのまま)',
-        '  gl_PointSize = clamp(px * 3.2, uMinPx, uMaxPx); vK = clamp((gl_PointSize - uMinPx) / (5.0 * uMinPx), 0.0, 1.0);',
+        '  gl_PointSize = clamp(px * 3.2 * (1.0 + tw * 1.8), uMinPx, uMaxPx * (kd > 7.5 ? 0.34 : 1.0)); vTw = tw; vK = clamp((gl_PointSize - uMinPx) / (5.0 * uMinPx), 0.0, 1.0);',
         '  vCol = aCol * b * uBright; vFog = smoothstep(uFogN, uFogF, d) * 0.55;',
         '  gl_Position = projectionMatrix * mv;',
         '}'].join('\n'),
       fragmentShader: [
-        'uniform vec3 uFogC; varying vec3 vCol; varying float vA; varying float vFog; varying float vK;',
+        'uniform vec3 uFogC; varying vec3 vCol; varying float vA; varying float vFog; varying float vK; varying float vTw;',
         'void main(){',
         '  vec2 q = gl_PointCoord * 2.0 - 1.0; float r2 = dot(q, q); if (r2 > 1.0) discard;',
         '  float core = exp(-r2 * mix(1.2, 22.0, vK)), halo = exp(-r2 * mix(1.0, 4.5, vK)) * 0.32 * (1.0 - r2);',
-        '  vec3 c = vCol * halo + mix(vCol, vec3(1.0), 0.2) * core * 0.95;',
-        '  c = mix(c, uFogC * (core + halo), vFog);',
+        '  float cr = (exp(-abs(q.x) * 20.0) * exp(-abs(q.y) * 2.6) + exp(-abs(q.y) * 20.0) * exp(-abs(q.x) * 2.6)) * vTw * (1.0 - r2);',
+        '  vec3 c = vCol * halo + mix(vCol, vec3(1.0), 0.2) * core * 0.95 + mix(vCol, vec3(1.0), 0.5) * cr * 0.85;',
+        '  c = mix(c, uFogC * (core + halo + cr), vFog);',
         '  gl_FragColor = vec4(c * vA * 1.25, 1.0);',
         '}'].join('\n')
     });

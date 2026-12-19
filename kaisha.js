@@ -20,7 +20,8 @@
   var CFG = null, IMA = null, KAZ = null, H = null, THREE = null, built = false;
   var S = { ok: false, tri: 0, ms: 0, calls: 0 };
   var HOUR = 3600 * 1000, OLD = 30 * HOUR;          // 30時間より古い状態は 休憩(席は べつ)
-  var STATES = { '席': 1, '会議': 1, '飾りつけ': 1, '休憩': 1, '受付': 1, '帰宅': 1 };
+  var SATSUEI = /[?&]satsuei=1/.test(location.search);       // 撮影モード(?satsuei=1): 社員も 吹き出しも 消す
+  var STATES = { '席': 1, '会議': 1, '飾りつけ': 1, '休憩': 1, '受付': 1, '帰宅': 1, '花火': 1 };
 
   function getJSON(name, bust) {
     return fetch(name + (bust ? '?t=' + Date.now() : '')).then(function (r) { if (!r.ok) throw new Error(name); return r.json(); });
@@ -1200,11 +1201,14 @@
     'TT1': [0, 1, 11.0, -2.8, 0.7, -0.7, 'stand_cup'], 'TT2': [0, 1, 11.4, -6.7, 0.2, -1, 'stand_cup'], 'L1': [0, 1, 12.6, -1.4, 0.7, -0.7, 'lounge', 0.06, -0.85], 'L2': [0, 1, 12.6, 0.6, 0.7, -0.7, 'lounge', 0.06, -0.85],
     'BQ1': [0, 0, 22.45, -13.2, 0, 1, 'work'], 'BQ2': [0, 0, 20.2, -13.75, 0, -1, 'tea', 0.08], 'BQ3': [0, 0, 22.4, -16.25, 0, 1, 'tea', 0.08], 'BQ4': [0, 0, 26.5, -15.3, -0.6, -0.5, 'game', -0.04],
     'REC': [0, 0, 4.3, -2.7, 0, -1, 'recep'], 'REC2': [0, 0, 5.3, -2.75, 0, -1, 'recep'], 'SHOP': [0, 0, 9.0, -3.1, 0, -1, 'stand_cup'],
+    'HN1': [0, 0, 31, -554.2, 0, -1, 'stand_cup', 2.0], 'HN2': [0, 0, 37, -554.3, 0, -1, 'stand_cup', 2.0], 'HN3': [0, 0, 44, -553.6, 0, -1, 'stand_cup', 2.0], 'HN4': [0, 0, 50, -553.2, 0, -1, 'stand_cup', 2.0], 'HN5': [0, 0, 56, -552.6, 0, -1, 'stand_cup', 2.0], 'HN6': [0, 0, 41, -554.4, 0, -1, 'stand_cup', 2.0], 'HN7': [0, 0, 34.5, -552.4, 0, -1, 'stand_cup', 2.0], 'HN8': [0, 0, 47, -552.3, 0, -1, 'stand_cup', 2.0], 'HN9': [0, 0, 59, -551.8, 0, -1, 'stand_cup', 2.0],      // 花火の浜(世界の x, y。最後の数は 高さの予備)
     'X1': [0, 0, 6.0, -9.0, 0, 1, 'deco'], 'X2': [0, 0, 16.0, -8.2, 1, 0, 'deco'], 'X3': [0, 0, 11.6, -2.8, 1, 0, 'deco'], 'X4': [0, 1, 12.4, -3.8, 1, 0, 'deco'], 'X5': [2, 2, 7.7, -4.8, 1, 0, 'deco']
   };
   var VIA = { D_nobu: 'f2f', D_arjun: 'f2c', D_freya: 'f2c', D_lucas: 'f2c', D_amara: 'f2b', D_mateo: 'f2b', D_chloe: 'f2b', M1: 'f2c', M2: 'f2c', M3: 'f2c', W1: 'f2c', W2: 'f2c', W3: 'f2c', W4: 'f2c',
     R1: 'f3c', R2: 'f3c', R3: 'f3e', Tc1: 'f3e', Tc2: 'f3e', G1: 'f3c', G2: 'f3w', P1: 'f3c', PB: 'f3w', Y: 'f3b', TT1: 'ter', TT2: 'ter', L1: 'ter', L2: 'ter', REC: 'f1r', REC2: 'f1r', SHOP: 'shop', BQ1: 'bbq', BQ2: 'bbq', BQ3: 'bbq2', BQ4: 'bbq2',
+    HN1: 'hmD', HN2: 'hmD', HN3: 'hmD', HN4: 'hmD', HN5: 'hmD', HN6: 'hmD', HN7: 'hmD', HN8: 'hmD', HN9: 'hmD',
     X1: 'deckU', X2: 'deckP', X3: 'shop', X4: 'ter', X5: 'f3e' };
+  function hamabeZ(x, y, d) { var h = window.OBRA_hamabe ? window.OBRA_hamabe() : null, g = h && h.ground ? h.ground(x, y) : null; return g !== null && g !== undefined ? g : d; }
   var NODES = null, EDGES = null;
   function nodesBuild() {
     // [枠, 階, a, b, 高さ(なければ 階の床)]
@@ -1223,10 +1227,17 @@
     }
     E.push(['f1s', 'sA00'], ['sB00', 'f2c'], ['sA01', 'f2c'], ['sB01', 'f3c'], ['sA02', 'f3c'], ['sB02', 'rf']);
     NODES = {}; Object.keys(N).forEach(function (key) { var q = N[key], p = P(FR[q[0]], q[2], q[3], 0); NODES[key] = { x: p[0], y: p[1], z: q[4] !== undefined ? q[4] : Z[q[1]], lv: q[1], key: key }; });
+    // 花火の浜へ ゆく道(会社のデッキ → 浜みちの東のはし → 会場の階段 → デッキ)。世界の座標の点(高さは 地面)
+    var hm = window.OBRA_hamabe ? window.OBRA_hamabe() : null; if (hm && !(hm.info && hm.info().ok)) hm = null;      // 花火の浜の部品が なければ 道も 作らない
+    var e0 = null, e1 = null; try { e0 = hm && hm.at ? hm.at(140) : null; e1 = hm && hm.at ? hm.at(126) : null; } catch (er) { e0 = e1 = null; }
+    [['hmE', e0 ? e0.x : 71, e0 ? e0.y : -534.7], ['hm1', e1 ? e1.x : 61, e1 ? e1.y : -539], ['hmS', 62, -545.2]].forEach(function (q) { NODES[q[0]] = { x: q[1], y: q[2], z: hT(q[1], q[2]) + 0.02, lv: 0, key: q[0] }; });
+    NODES.hmD = { x: 60.5, y: -549.6, z: hamabeZ(60.5, -549.6, 2.0), lv: 0, key: 'hmD' };
+    E.push(['deckL', 'hmE'], ['hmE', 'hm1'], ['hm1', 'hmS'], ['hmS', 'hmD']);
     EDGES = {}; E.forEach(function (e) { (EDGES[e[0]] = EDGES[e[0]] || []).push(e[1]); (EDGES[e[1]] = EDGES[e[1]] || []).push(e[0]); });
   }
   // バーベキュー(BQ)は 低いデッキ(ZLOW)の上に置く(12-13 ノブさん「休憩の人が椅子の上に浮いている」を直した)
-  function spotPos(id) { var s = SP[id], p = P(FR[s[0]], s[2], s[3], 0), base = /^BQ/.test(id) ? ZLOW : Z[s[1]]; return { x: p[0], y: p[1], z: base + (s[7] || 0), lv: s[1], yaw: dirYaw(FR[s[0]], s[4], s[5]), pose: s[6], tilt: s[8] || 0, id: id }; }
+  function spotPos(id) { var s = SP[id]; if (/^HN/.test(id)) return { x: s[2], y: s[3], z: hamabeZ(s[2], s[3], s[7]), lv: 0, yaw: dirYaw({ ux: 1, uy: 0, bx: 0, by: 1 }, s[4], s[5]), pose: s[6], tilt: 0, id: id };       // 花火の浜の デッキ(世界の座標)
+    s = SP[id]; var p = P(FR[s[0]], s[2], s[3], 0), base = /^BQ/.test(id) ? ZLOW : Z[s[1]]; return { x: p[0], y: p[1], z: base + (s[7] || 0), lv: s[1], yaw: dirYaw(FR[s[0]], s[4], s[5]), pose: s[6], tilt: s[8] || 0, id: id }; }
   function nearestNode(x, y, lv) { var best = null, bd = 1e9; Object.keys(NODES).forEach(function (k) { var n = NODES[k]; if (n.lv !== lv) return; var d = Math.hypot(n.x - x, n.y - y); if (d < bd) { bd = d; best = k; } }); return best; }
   function route(a, b) {        // ノードからノードへ(いちばん短い 段数)
     if (a === b) return [a]; var prev = {}, q = [a]; prev[a] = a;
@@ -1238,7 +1249,7 @@
   var SEKI = { nobu: 'D_nobu', arjun: 'D_arjun', freya: 'D_freya', lucas: 'D_lucas', amara: 'D_amara', mateo: 'D_mateo', chloe: 'D_chloe', yui: 'Y', sofia: 'REC' };
   var KYUKEI_ = 0, KYUKEI = { nobu: 'R2', arjun: 'PB', freya: 'Tc2', lucas: 'G1', amara: 'R1', mateo: 'P1', chloe: 'R3', yui: 'G2', sofia: 'Tc1' };
   var KAIGI = { amara: 'M1', mateo: 'M2', chloe: 'M3' };
-  var BREAKS = ['R1', 'R2', 'R3', 'Tc1', 'Tc2', 'G1', 'G2', 'P1', 'PB', 'BQ1', 'BQ2', 'BQ3', 'BQ4', 'L1', 'L2', 'TT1', 'TT2'], MEETS = ['M1', 'M2', 'M3', 'W1', 'W2', 'W3', 'W4'], DECOS = ['X1', 'X2', 'X3', 'X4', 'X5'];
+  var BREAKS = ['R1', 'R2', 'R3', 'Tc1', 'Tc2', 'G1', 'G2', 'P1', 'PB', 'BQ1', 'BQ2', 'BQ3', 'BQ4', 'L1', 'L2', 'TT1', 'TT2'], MEETS = ['M1', 'M2', 'M3', 'W1', 'W2', 'W3', 'W4'], DECOS = ['X1', 'X2', 'X3', 'X4', 'X5'], HANA = ['HN1', 'HN2', 'HN3', 'HN4', 'HN5', 'HN6', 'HN7', 'HN8', 'HN9'];
   var STAFF = [];
   function effState(rec) {
     if (!rec || !STATES[rec['状態']]) return '休憩';
@@ -1257,6 +1268,7 @@
     var hr = Math.floor(Date.now() / 3600000) % 3, BQ = [{ lucas: 'BQ1', mateo: 'BQ2', sofia: 'BQ3', arjun: 'BQ4' }, { nobu: 'BQ1', freya: 'BQ2', amara: 'BQ3' }, { yui: 'BQ1', chloe: 'BQ3', lucas: 'TT1' }][hr];     // 休憩の人は 時間によって バーベキューにも
     var q15 = Math.floor(Date.now() / 900000);
     STAFF.forEach(function (p) { if (p.state === '休憩') out[p.id] = take(BREAKS, sched() ? BREAKS[(p.idx * 5 + q15 * 3 + (p.idx % 3) * q15) % BREAKS.length] : (BQ[p.id] || KYUKEI[p.id])); });
+    STAFF.forEach(function (p) { if (p.state === '花火') out[p.id] = take(HANA, null) || take(BREAKS); });
     STAFF.forEach(function (p, i) { if (p.state === '飾りつけ') out[p.id] = 'DECO'; });
     return out;
   }
@@ -1283,8 +1295,8 @@
   function isMan(d) { return d && (d['性別'] === '男'); }
   function gcol(d, dark) { return isMan(d) ? (dark ? '#6fb0ff' : '#1d6fc4') : (dark ? '#ff6fae' : '#d02f7c'); }
   function staffByName(nm) { for (var i = 0; i < STAFF.length; i++) { var d = STAFF[i].d; if (d['名前'] === nm || d['呼び名'] === nm) return d; } return null; }
-  var EMO = { '席': '💻', '会議': '🗣', '飾りつけ': '🎨', '休憩': '☕', '受付': '🛎', '帰宅': '🏠' };
-  var DEF_SAY = { '席': '作業中', '会議': '会議中', '飾りつけ': '飾りつけ中', '休憩': '休憩中', '受付': 'いらっしゃいませ', '帰宅': '' };
+  var EMO = { '席': '💻', '会議': '🗣', '飾りつけ': '🎨', '休憩': '☕', '受付': '🛎', '帰宅': '🏠', '花火': '🎆' };
+  var DEF_SAY = { '席': '作業中', '会議': '会議中', '飾りつけ': '飾りつけ中', '休憩': '休憩中', '受付': 'いらっしゃいませ', '帰宅': '', '花火': '花火を 見に来ました' };
   function setBubble(p) {
     var text = EMO[p.state] + ' ' + (p.say || DEF_SAY[p.state]);
     if (p.bub.userData.text === text) return; p.bub.userData.text = text;
@@ -1315,10 +1327,12 @@
     STAFF.forEach(function (p) {
       var sid = A[p.id], home = p.state === '帰宅';
       p.home = home; p.root.visible = !home && !!sid;
+      if (home) p.home0 = true;          // 帰宅していた人が もどるときは 歩いてくるのでなく その場に あらわれる(原点から歩き出さない)
       if (!sid) return;
       if (sid === 'DECO') { var s0 = spotPos(DECOS[p.deco % DECOS.length]); if (first || p.spot !== 'DECO') { if (first) placeAt(p, s0); else goTo(p, s0); } p.spot = 'DECO'; p.decoT = 4 + p.idx; return; }
       var s = spotPos(sid);
-      if (first || p.home0) placeAt(p, s); else if (p.spot !== sid) goTo(p, s);
+      if (/^HN/.test(sid) && p.home0 && !first && NODES.hmE) { var e = NODES.hmE; placeAt(p, { x: e.x, y: e.y, z: e.z, lv: 0, yaw: 0, pose: 'stand', id: 'hmE' }); goTo(p, s); }     // 花火に 来る人は 浜みちの入口から 歩いてくる
+      else if (first || p.home0) placeAt(p, s); else if (p.spot !== sid) goTo(p, s);
       p.spot = sid; p.home0 = home;
       setBubble(p);
     });
@@ -1368,7 +1382,16 @@
     if (h < 10 + rd * 1.5 || h >= 21 + rd) return ['帰宅', ''];
     return ['休憩', r < 0.55 ? okText(L[Math.floor(rnd(slot * 13 + p.idx * 7) * L.length)], 40) : ''];
   }
+  var HANA_SAY = ['ドーン! きれい', 'たまやー!', '今の 大きかった', 'いい席が とれました', '音が おなかに ひびく', '水にも うつってる'];
+  function hanabiGather() { var h = window.OBRA_hamabe ? window.OBRA_hamabe() : null; try { return h && h.fw && h.fw.gather ? h.fw.gather() : null; } catch (e) { return null; } }     // 花火の 8分前〜おわって 4分後の ショー(なければ null)
+  function hashS(t) { var h = 7; for (var i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) % 100003; return h; }
+  function hanabiOne(p) {               // 花火の時間は 夜番の2人と 受付ソフィアのほか 6人まで 浜に集まる(同じショーなら 同じ顔ぶれ)
+    var g = hanabiGather(); if (!g) return null;        // 2026-12-18 ノブさん「会社のメンバーはみんな参加」: 夜番・受付も 全員(9人)で 浜へ
+    var seed = hashS(g.id);
+    return ['花火', HANA_SAY[Math.floor(rnd(seed + p.idx * 5 + Math.floor(Date.now() / 600000)) * HANA_SAY.length)]];
+  }
   function schedOne(p, t) {           // → [状態, ひとこと]
+    var hn = hanabiOne(p); if (hn) return hn;
     var oy = oyasumi(t); if (oy) return oyasumiOne(p, t, oy);
     var id = p.id, d = new Date(t), h = d.getUTCHours() + d.getUTCMinutes() / 60, wd = d.getUTCDay(), dn = jnum(t), wdn = jnum(t - 7 * HOUR);
     var slot = Math.floor(t / (30 * 60000)), r = rnd(slot * 31 + p.idx * 977), rd = rnd(dn * 131 + p.idx * 17), say = ROLE_SAY[id] || ['作業中'];
@@ -1885,7 +1908,7 @@
   }
 
   // ================= 掲示板(いまの様子)・伝言板・ピンボールの絵 =================
-  var STC = { '席': '#3a86ff', '会議': '#f2a03d', '飾りつけ': '#ff4fa0', '休憩': '#2fb67a', '受付': '#b07cff', '帰宅': '#7a7f8c' };
+  var STC = { '席': '#3a86ff', '会議': '#f2a03d', '飾りつけ': '#ff4fa0', '休憩': '#2fb67a', '受付': '#b07cff', '帰宅': '#7a7f8c', '花火': '#ff8a3d' };
   function staffList() { return STAFF.map(function (p) { return { d: p.d, id: p.id, name: p.d['名前'], flag: p.d['旗'] || '', role: p.d['役'] || '', state: p.state, say: p.say || '', time: p.time || 0, color: okHex((p.d['見た目'] || {})['服の色'], '#888') }; }); }
   function kojiList() {
     var L = (IMA && Array.isArray(IMA['工事'])) ? IMA['工事'] : [], out = [];
@@ -2336,8 +2359,8 @@
     var ladderOn = false;
     STAFF.forEach(function (p) {
       if (!p.root.visible) return;
-      var far2 = Math.hypot(cx - p.x, cy - p.y) > 55; p.body.visible = !far2;      // 遠い人は描かない(歩く計算だけ続ける)
-      if (far2) p.bub.visible = false;
+      var far2 = Math.hypot(cx - p.x, cy - p.y) > 55; p.body.visible = !far2 && !SATSUEI;      // 遠い人は描かない(歩く計算だけ続ける)
+      if (far2 || SATSUEI) p.bub.visible = false;
       updStaff(p, dt, tt, pos, far2); if (p.onLadder && !far2) { ladderOn = true; LADDER.position.set(p.x, p.z, -p.y); LADDER.rotation.y = p.yaw; }
     });
     if (LADDER) LADDER.visible = ladderOn;
@@ -2397,7 +2420,9 @@
     p.root.position.set(p.x, p.z + lift + (p.path ? Math.abs(Math.sin(tt * 8 + ph)) * 0.03 : 0), -p.y); p.root.rotation.y = yaw;
     // 吹き出し
     var bo = (pos.view === 'walk' || dpl < 30) && same && dpl < 14 && TALK !== p ? Math.min(1, (14 - dpl) / 4, Math.max(0, (dpl - 2.6) / 1.4)) : 0;
-    p.bub.visible = bo > 0.02; p.bub.material.opacity = bo; p.bub.position.y = p.top + 0.52 - 0.2 * p.sit + lift * 0 + 0.04 * Math.sin(tt * 2 + ph);
+    var fwk = Math.max(0, Math.min(1, ((window.OBRA_FWK === undefined ? 1 : window.OBRA_FWK) - 0.3) / 0.7));           // 花火の最中は 小さく・うすく(花火の手前で重ならない)
+    p.bub.scale.set(1.25 * (0.55 + 0.45 * fwk), 1.25 * 150 / 384 * (0.55 + 0.45 * fwk), 1);
+    p.bub.visible = bo > 0.02 && !SATSUEI; p.bub.material.opacity = bo * (0.5 + 0.5 * fwk); p.bub.position.y = p.top + 0.52 - 0.2 * p.sit + lift * 0 + 0.04 * Math.sin(tt * 2 + ph);
   }
   function hideBtn() { if (UI && !UI.btn.hidden) { UI.btn.hidden = true; } ACT = null; }
   function chooseAct(pos, walkV, nearPin, dp) {
