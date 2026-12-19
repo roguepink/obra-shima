@@ -67,7 +67,38 @@ button { font: inherit; color: inherit; cursor: pointer; }
 #start { margin-top: 6px; border: 0; border-radius: 999px; padding: 13px 20px; font-size: 16px; font-weight: 700; background: var(--gold); color: #1a1408; }
 #start:disabled, #startCalle:disabled { opacity: .55; }
 #startCalle { display: block; width: 100%; margin-top: 10px; border: 1px solid var(--gold); border-radius: 999px; padding: 11px 16px; font-size: 15px; font-weight: 700; background: transparent; color: var(--gold); }
-#status { font-size: 12px; color: var(--soft); min-height: 1.4em; }
+#status { font-size: 12px; color: var(--soft); min-height: 0; }
+#status:empty { display: none; }
+#intro .card { max-height: calc(100vh - 40px); max-height: calc(100dvh - 40px); overflow-y: auto; -webkit-overflow-scrolling: touch; }
+/* 2026-12-19 読み込みの進み具合(ノブさん「時間がかかるなら だいたいの時間と、裏で動いていることを 表示したい」) */
+#yomi { display: grid; gap: 7px; text-align: left; padding: 12px 14px; border-radius: 14px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); }
+#yBar { position: relative; height: 12px; border-radius: 999px; background: rgba(255,255,255,.12); overflow: hidden; }
+#yFill { position: absolute; inset: 0; transform-origin: 0 50%; transform: scaleX(0.02); background: linear-gradient(90deg, #c9a24a, var(--gold)); border-radius: 999px; transition: transform .5s ease-out; }
+#yBar .shine { position: absolute; top: 0; bottom: 0; left: 0; width: 30%; background: linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent); animation: yShine 1.3s linear infinite; will-change: transform; }
+@keyframes yShine { from { transform: translateX(-110%); } to { transform: translateX(360%); } }
+#yLine { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; font-size: 13px; line-height: 1.5; color: var(--fg); }
+#yLine b { font-size: 18px; color: var(--gold); font-variant-numeric: tabular-nums; }
+#yEta { font-size: 15px; font-weight: 700; color: var(--fg); }
+#yAlive { display: flex; gap: 8px; align-items: center; font-size: 12px; line-height: 1.5; color: var(--soft); }
+#yAlive .ring { flex: none; width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(255,255,255,.2); border-top-color: var(--gold); animation: ySpin .9s linear infinite; will-change: transform; }
+@keyframes ySpin { to { transform: rotate(360deg); } }
+#yomi.done { background: rgba(120,200,140,.12); border-color: rgba(120,200,140,.4); }
+#yomi.done #yBar .shine, #yomi.done #yAlive { display: none; }
+#yomi.done #yFill { background: #7cc48c; }
+#start.ready { animation: yPulse 1.6s ease-in-out 3; }
+@keyframes yPulse { 50% { transform: scale(1.05); box-shadow: 0 0 0 8px rgba(232,197,106,.25); } }
+/* 待っている間に 見られる 島の行き先(さわれる) */
+#machi[hidden] { display: none; }
+#machi { display: grid; gap: 8px; text-align: left; padding: 12px 14px; border-radius: 14px; background: rgba(255,255,255,.04); border: 1px dashed rgba(255,255,255,.16); }
+#machi .mh { display: flex; justify-content: space-between; font-size: 12px; color: var(--gold); letter-spacing: .05em; }
+#machi .mh small { color: var(--soft); font-variant-numeric: tabular-nums; }
+#machi .mcard { min-height: 74px; }
+#machi .mcard b { display: block; font-size: 16px; margin-bottom: 3px; }
+#machi .mcard p { margin: 0; font-size: 13px; line-height: 1.7; color: var(--soft); }
+#machi .mrow { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; }
+#machi .mrow button { border-radius: 999px; padding: 9px 12px; font-size: 13px; font-weight: 700; border: 1px solid rgba(255,255,255,.25); background: transparent; color: var(--fg); }
+#machi .mrow button#mHere[aria-pressed="true"] { background: var(--gold); border-color: var(--gold); color: #1a1408; }
+@media (prefers-reduced-motion: reduce) { #yBar .shine { animation-duration: 3s; } #start.ready { animation: none; } }
 #fallback { position: absolute; inset: 0; background: var(--bg); display: grid; place-items: center; padding: 16px; overflow: auto; }
 #fallback img { width: min(100%, 720px); border-radius: 12px; }
 #fallback p { text-align: center; color: var(--soft); font-size: 14px; }
@@ -142,13 +173,137 @@ body.photo #kimari { display: none !important; }
     <div class="eyebrow">OBRA ETERNA</div>
     <h1>土台の島</h1>
     <p>インターネットから、洞窟の奥の<span style="display:inline-block">「光の輪」</span>に着きました。<br>外の砂浜へ歩いてみてください。</p>
-    <p>行きたい所を<b>トンと押す</b>と、そこまで歩きます。<br>左下のまるでも歩けます。画面をなぞると見まわせます。</p>
+    <p id="sousa" hidden>行きたい所を<b>トンと押す</b>と、そこまで歩きます。<br>左下のまるでも歩けます。画面をなぞると見まわせます。</p>
+    <div id="yomi">
+      <div id="yBar" aria-hidden="true"><i id="yFill"></i><b class="shine"></b></div>
+      <div id="yLine"><span id="yStep">島の部品を受け取っています…</span><b id="yPct">0%</b></div>
+      <div id="yEta" role="status">あと どのくらいか、はかっています…</div>
+      <div id="yAlive"><span class="ring" aria-hidden="true"></span><span>裏で ちゃんと動いています。画面が止まって見えても、閉じずに そのままお待ちください。</span></div>
+    </div>
+    <div id="machi">
+      <div class="mh"><span>待っている間に ── 島の行き先</span><small id="mNo"></small></div>
+      <div class="mcard"><b id="mName"></b><p id="mText"></p></div>
+      <div class="mrow"><button type="button" id="mPrev" aria-label="前の行き先">‹</button><button type="button" id="mHere" aria-pressed="false">ここから はじめる</button><button type="button" id="mNext" aria-label="次の行き先">›</button></div>
+    </div>
     <button id="start" type="button" disabled>歩きはじめる</button>
     <button id="startCalle" type="button" disabled>🏠 新しい通り(お店14軒)へ</button>
-    <div id="status" role="status">島を読み込んでいます…</div>
+    <div id="status" role="status"></div>
   </div>
 </div>
 
+
+<script>window.OBRA_OOKISA={"n":40,"s":3604161,"f":{"world.json":460405,"terrain.b64.txt":285496,"walk.png":40287,"ground.jpg":129481,"mini.jpg":12033,"minna/kukaku.json":1922,"minna/buildings.json":17,"tower.json":19076,"kyoto.json":1507,"umi.json":2319,"chika_kei.json":1074002,"chika.b64.txt":7872908}};</script>
+<script>
+/* 2026-12-19 読み込みの進み具合(はじめの画面)。島のプログラムより先に動いて、
+   ① 部品(プログラム)を受け取る ② 島の地図と地形を受け取る ③ 組み立てる の3つを、バー・%・あと何秒・いま何をしているか で見せる。
+   あと何秒は 目安: 前に来たことのある端末は その時の かかり方から、はじめての端末は 進み方から 出す。
+   古い iPhone でも動くよう、新しい書き方は使わない。 */
+(function () {
+  var O = window.OBRA_OOKISA || { n: 0 }, $ = function (id) { return document.getElementById(id); };
+  var START = Date.now();
+  function now() { return window.performance && performance.now ? performance.now() : Date.now() - START; }
+  var LS = null; try { LS = JSON.parse(localStorage.getItem('obra_yomi') || 'null'); } catch (e) {}
+  var Wt = { bu: 0.2, de: 0.35, ku: 0.45 };
+  if (LS && LS.bu > 0 && LS.de >= 0 && LS.ku > 0) { var tot = LS.bu + LS.de + LS.ku; Wt = { bu: LS.bu / tot, de: Math.max(0.03, LS.de / tot), ku: LS.ku / tot }; }
+  var ORD = ['bu', 'de', 'ku'], ph = 'bu', fr = 0, txt = '', PT = { bu: 0 }, fin = false, eta = null, etaShown = null, etaAt = 0, nScr = 0, best = 0;
+  function prog() {
+    var p = 0;
+    for (var i = 0; i < ORD.length; i++) { var k = ORD[i]; if (k === ph) { p += Wt[k] * Math.max(0, Math.min(1, fr)); break; } p += Wt[k]; }
+    best = Math.max(best, Math.min(0.995, p)); return best;   // 戻らない
+  }
+  function etaText() {
+    var t = now() / 1000, p = prog();
+    var naive = p > 0.05 && t > 1.2 ? t * (1 - p) / p : null;
+    var prior = LS && LS.all ? Math.max(0, LS.all / 1000 - t) : null;
+    var e = prior !== null && naive !== null ? prior * (1 - p) + naive * p : (naive !== null ? naive : prior);
+    if (e === null) return 'あと どのくらいか、はかっています…';
+    eta = eta === null ? e : eta + (e - eta) * 0.3;
+    var tm = now(), v = etaShown === null ? null : etaShown - (tm - etaAt) / 1000;   // あいだは 1秒ずつ へらす(数字が ゆれないように)
+    if (v === null || tm - etaAt > 3000 || Math.abs(eta - v) > 8) { etaShown = eta; etaAt = tm; v = eta; }
+    v = Math.max(0, v);
+    if (v < 5) return 'もうすぐです';
+    if (v < 12) return 'あと 約10秒(目安)';
+    if (v < 60) return 'あと 約' + Math.ceil(v / 5) * 5 + '秒(目安)';
+    var m = Math.round(v / 30) / 2; return 'あと 約' + (m % 1 ? Math.floor(m) + '分半' : m + '分') + '(目安)';
+  }
+  function draw() {
+    if (fin) return;
+    var p = prog(), f = $('yFill'); if (!f) return;
+    f.style.transform = 'scaleX(' + Math.max(0.02, p).toFixed(3) + ')';
+    $('yPct').textContent = Math.floor(p * 100) + '%';
+    var st = txt || (ph === 'bu' ? '島の部品(プログラム)を受け取っています…' + (O.n ? '(' + Math.min(nScr, O.n) + ' / ' + O.n + ')' : '') : '');
+    $('yStep').textContent = (ph === 'bu' ? '① ' : ph === 'de' ? '② ' : '③ ') + st;
+    $('yEta').textContent = etaText();
+  }
+  try {
+    if (window.PerformanceObserver && O.n) {
+      var po = new PerformanceObserver(function (l) { l.getEntries().forEach(function (e) { if (/\.js(\?|$)/.test(e.name)) nScr++; }); if (ph === 'bu') { fr = nScr / O.n; draw(); } });
+      try { po.observe({ type: 'resource', buffered: true }); } catch (e2) { po.observe({ entryTypes: ['resource'] }); }
+    }
+  } catch (e) {}
+  var iv = setInterval(function () { if (ph === 'bu' && !O.n) fr = Math.min(0.9, fr + 0.02); draw(); }, 700);
+  var oldTitle = document.title;
+  window.OBRA_yomi = {
+    basho: '',
+    set: function (p2, f2, t2) {
+      if (fin) return;
+      if (p2 !== ph) { PT[p2] = now(); ph = p2; }
+      fr = f2; if (t2) txt = t2; draw();
+    },
+    done: function () {
+      if (fin) return; fin = true; clearInterval(iv);
+      var t = now(), d = { bu: (PT.de || t) - 0, de: (PT.ku || t) - (PT.de || t), ku: t - (PT.ku || t), all: t };
+      try { localStorage.setItem('obra_yomi', JSON.stringify(d)); } catch (e) {}
+      $('yFill').style.transform = 'scaleX(1)'; $('yPct').textContent = '100%';
+      $('yStep').textContent = '島の準備が できました'; $('yEta').textContent = '✅ 下のボタンで 歩きはじめられます';
+      $('yomi').className = 'done';
+      var sb = $('start'); if (sb) sb.className = 'ready';
+      if ($('machi')) $('machi').hidden = true;   // できたら 案内は しまって、操作の説明と ボタンを 上に
+      if ($('sousa')) $('sousa').hidden = false;
+      if (document.hidden) {   // ほかのタブを見ている人に 知らせる
+        document.title = '✅ 島の準備ができました';
+        document.addEventListener('visibilitychange', function back() { if (!document.hidden) { document.title = oldTitle; document.removeEventListener('visibilitychange', back); } });
+      }
+    }
+  };
+  // ---- 待っている間に: 島の行き先(さわれる・「ここから はじめる」で 着いたら そこへ) ----
+  var PL = [
+    ['tree', '🎄 まつりの岬', '世界一の 大きなクリスマスツリーが 立つ岬。夜は 光がいっぱいです。'],
+    ['tower', '🌳 巨大な木のタワー', '空までのびる 木のタワー。景色のエレベーターで 上まで のぼれます。'],
+    ['cine', '🎬 地下の映画館', '山の 洞窟の奥に 鍾乳洞の町。ろうそくの明かりの 映画館があります。'],
+    ['ugcasino', '🎰 メダルの大広間', '地下の大広間で メダルあそび。お金は かかりません。'],
+    ['web', '🧺 世界の市場', 'いろいろな国の お店が並ぶ 市場の路地。'],
+    ['venezia', '🛶 ベネチアの運河', '水の上の町。運河ぞいを のんびり歩けます。'],
+    ['yuuenchi', '🎡 あそびの島', '観覧車や 乗り物のある 遊園地の島。'],
+    ['beach', '🏄 大きな砂浜', 'サーフィンの波が 寄せる 白い砂浜。'],
+    ['kyoto', '🍁 京都の坂', '石だたみの坂と 町家が続く 京都の町並み。'],
+    ['', '👥 ほかの人と会う', '島に入ったら 右上の「ほかの人と会う」から。名前を決めると、同じ時間に来ている人と会えて、みんなで記念撮影もできます。']
+  ];
+  var mi = Math.floor(Math.random() * (PL.length - 1)), touched = false;
+  function showPl() {
+    var q = PL[mi]; $('mName').textContent = q[1]; $('mText').textContent = q[2]; $('mNo').textContent = (mi + 1) + ' / ' + PL.length;
+    var h = $('mHere'); h.style.visibility = q[0] ? 'visible' : 'hidden';
+    h.setAttribute('aria-pressed', String(!!q[0] && window.OBRA_yomi.basho === q[0]));
+    h.textContent = q[0] && window.OBRA_yomi.basho === q[0] ? '✓ ここから はじめる' : 'ここから はじめる';
+  }
+  function startLabel() {
+    var sb = $('start'), b = window.OBRA_yomi.basho, n = '';
+    PL.forEach(function (q) { if (q[0] && q[0] === b) n = q[1]; });
+    sb.textContent = n ? '歩きはじめる(' + n + 'から)' : '歩きはじめる';
+  }
+  function go(d) { mi = (mi + d + PL.length) % PL.length; showPl(); }
+  if ($('machi')) {
+    var stopAuto = function () { touched = true; };   // さわり始めたら 勝手に めくらない(押すつもりの所が 変わらないように)
+    $('machi').addEventListener('touchstart', stopAuto, { passive: true }); $('machi').addEventListener('mousedown', stopAuto);
+    $('mPrev').onclick = function () { touched = true; go(-1); };
+    $('mNext').onclick = function () { touched = true; go(1); };
+    $('mHere').onclick = function () { touched = true; var k = PL[mi][0]; window.OBRA_yomi.basho = window.OBRA_yomi.basho === k ? '' : k; showPl(); startLabel(); };
+    showPl();
+    setInterval(function () { if (!touched && !document.hidden) go(1); }, 7000);
+  }
+  draw();
+})();
+</script>
 
 <div id="kimari" hidden>
   <div class="sheet" role="dialog" aria-label="見た目の決まり帳">
@@ -222,7 +377,10 @@ body.photo #kimari { display: none !important; }
 <script src="yakei.js"></script>
 <script src="ana_ume.js"></script>
 <script src="nakama_mihari.js"></script>   <!-- 2026-12-19 ほかの人が見える島: 言葉の見張り(サーバーと同じ) -->
+   <!-- 2026-12-19 新しいアバター(第2版。見本30体・着せかえ6つ。nakama.js と kinen.js が使う) -->
 <script src="nakama.js"></script>   <!-- 2026-12-19 ほかの人が見える島(アバター・名前・ひとこと。集まり場は server/nakama。?nakama=0 で使わない) -->
+<script src="kinen.js"></script>   <!-- 2026-12-19 みんなと記念撮影(集合写真の空いた所に 自分のアバター。絵と設定は kinen/ と kinen.json。?kinen=0 で 入らない) -->
+<script src="modoru.js"></script>   <!-- 2026-12-19 「戻る」を押したら「島から出ますか?」と1回たずねる(?modoru=0 で 入らない) -->
 <script src="island.js"></script>
 </body>
 </html>

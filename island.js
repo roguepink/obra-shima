@@ -31,10 +31,32 @@
 
   // ---------- 読み込み ----------
   var W, T6, WALK, NX, NY, B;
-  function getText(u) { return fetch(u).then(function (r) { if (!r.ok) throw new Error(u); return r.text(); }); }
-  function getImg(u) {
-    return new Promise(function (ok, ng) { var im = new Image(); im.onload = function () { ok(im); }; im.onerror = function () { ng(new Error(u)); }; im.src = u; });
+  // 2026-12-19 読み込み画面(ノブさん「時間がかかるなら、だいたいの時間と、裏で動いていることを ちゃんと出したい」)
+  //   受け取った量を 少しずつ数えて、はじめの画面の 進み具合(OBRA_yomi・index.html)に 知らせる
+  var YOMI = window.OBRA_yomi || null, OOK = (window.OBRA_OOKISA && OBRA_OOKISA.f) || {}, GOT = {};
+  function ySet(ph, fr, tx) { if (YOMI) { try { YOMI.set(ph, fr, tx); } catch (e) {} } }
+  function yGot(u, n) {
+    var k = u.split('?')[0]; GOT[k] = n;
+    var want = 0, have = 0; DATA_FILES.forEach(function (f) { var w = OOK[f] || 200000; want += w; have += Math.min(w, GOT[f] || 0); });
+    ySet('de', have / want, '島の地図と地形を受け取っています…' + (have > 3e5 ? '(' + (have / 1e6).toFixed(1) + ' / ' + (want / 1e6).toFixed(1) + 'MB)' : ''));
   }
+  function getText(u) {
+    return fetch(u).then(function (r) {
+      if (!r.ok) throw new Error(u);
+      if (!r.body || !r.body.getReader || !window.TextDecoder) return r.text().then(function (t) { yGot(u, t.length); return t; });
+      var rd = r.body.getReader(), parts = [], n = 0;
+      return (function pump() {
+        return rd.read().then(function (c) {
+          if (c.done) { var all = new Uint8Array(n), o = 0; parts.forEach(function (p) { all.set(p, o); o += p.length; }); yGot(u, n); return new TextDecoder('utf-8').decode(all); }
+          parts.push(c.value); n += c.value.length; yGot(u, n); return pump();
+        });
+      })();
+    });
+  }
+  function getImg(u) {
+    return new Promise(function (ok, ng) { var im = new Image(); im.onload = function () { yGot(u, OOK[u] || 100000); ok(im); }; im.onerror = function () { ng(new Error(u)); }; im.src = u; });
+  }
+  var DATA_FILES = ['world.json', 'terrain.b64.txt', 'walk.png', 'ground.jpg', 'mini.jpg', 'minna/kukaku.json', 'minna/buildings.json', 'tower.json', 'kyoto.json', 'umi.json', 'chika_kei.json', 'chika.b64.txt'];
   // みんなの区画: ふだんは本番の設計書、?shitami=<合いことばの札> のときは その人の試し版
   var QS = (function () { var o = {}; (location.search || '').replace(/^\?/, '').split('&').forEach(function (kv) { var a = kv.split('='); if (a[0]) o[decodeURIComponent(a[0])] = decodeURIComponent(a[1] || ''); }); return o; })();
   // 2026-12-01 かるいモード(友だちのスマホで「重くて、少し歩くとスタート画面に戻る」= 記憶が足りずに読みこみ直し)
@@ -47,8 +69,11 @@
   try { MOYOU = !!(window.OBRA_moyou && OBRA_moyou.hajime({ THREE: THREE, renderer: renderer, scene: scene, camera: camera, karui: KARUI, qs: QS })); } catch (e) { MOYOU = false; console.error(e); }
   var minnaSrc = /^[a-z0-9-]{6,40}$/.test(QS.shitami || '') ? 'minna/shitami/' + QS.shitami + '.json' : 'minna/buildings.json';
   function optText(u, dflt) { return getText(u + '?t=' + Date.now()).catch(function () { return dflt; }); }
+  // 2026-12-19 地下のデータ(約5MB)は 毎回 ?t= をつけて 取り直していた → 置き場の決まり(ETag)で、変わっていなければ 2回目からは 受け取らない
+  function optTextC(u, dflt) { return getText(u).catch(function () { return dflt; }); }
+  ySet('de', 0, '島の地図と地形を受け取っています…');
   Promise.all([getText('world.json'), getText('terrain.b64.txt'), getImg('walk.png'), getImg('ground.jpg'), getImg('mini.jpg'),
-    optText('minna/kukaku.json', ''), optText(minnaSrc, '{"buildings":[]}'), getText('tower.json'), getText('kyoto.json'), getText('umi.json'), optText('chika_kei.json', ''), optText('chika.b64.txt', '')])
+    optText('minna/kukaku.json', ''), optText(minnaSrc, '{"buildings":[]}'), getText('tower.json'), getText('kyoto.json'), getText('umi.json'), optTextC('chika_kei.json', ''), optTextC('chika.b64.txt', '')])
     .then(function (r) {
       W = JSON.parse(r[0]);
       window.OBRA_SEKKEI = { tower: JSON.parse(r[7]), kyoto: JSON.parse(r[8]), umi: JSON.parse(r[9]), chika: { kei: r[10] ? JSON.parse(r[10]) : null, mesh: r[11] || '' } };   // 町とタワーの設計図(sekkeizu/machi)
@@ -59,11 +84,12 @@
       var cv = document.createElement('canvas'); cv.width = r[2].width; cv.height = r[2].height;
       var cx = cv.getContext('2d'); cx.drawImage(r[2], 0, 0);
       WALK = cx.getImageData(0, 0, cv.width, cv.height).data;
-      say('島を組み立てています…');
+      say('島を組み立てています…'); ySet('ku', 0, '島を組み立てています…');
       setTimeout(function () {
-        try { build(r[3], r[4]); } catch (e) { console.error(e); fail('島を組み立てられませんでした。島の地図をごらんください。'); return; }
-        try { keiryou(); } catch (e) { console.error(e); }
-        say(''); startBtn.disabled = false;
+        try { build(r[3], r[4], function () {
+          try { keiryou(); } catch (e) { console.error(e); }
+          BUILT = true; say(''); startBtn.disabled = false; if (YOMI) { try { YOMI.done(); } catch (e) {} }
+        }); } catch (e) { console.error(e); fail('島を組み立てられませんでした。島の地図をごらんください。'); return; }
       }, 30);
     })
     .catch(function (e) { console.error(e); fail('島のデータを読み込めませんでした。島の地図をごらんください。'); });
@@ -264,7 +290,32 @@
   var mountain = null, mountainBase = null, water = null, portal = null, portalGlow = null, caveLight = null;
 
   // ---------- 組み立て ----------
-  function build(groundImg, miniImg) {
+  // 2026-12-19 組み立てを 小分けにして、あいだで 画面を描かせる(進み具合が 止まって見えないように)。
+  //   見えていない(ほかのタブ)ときは 待たずに すぐ次へ(タイマーが ゆっくりになるため)
+  var BUILT = false, KU_LOG = [];
+  function yieldThen(fn) {
+    if (document.hidden || !window.requestAnimationFrame) {
+      if (window.MessageChannel) { var mc = new MessageChannel(); mc.port1.onmessage = function () { fn(); }; mc.port2.postMessage(0); } else setTimeout(fn, 0);
+      return;
+    }
+    requestAnimationFrame(function () { setTimeout(fn, 0); });
+  }
+  function runSteps(steps, done) {
+    var i = 0, wAll = 0, wDone = 0;   // st[3] = かかる時間の重み(はかった値から。ふつうは 1)
+    steps.forEach(function (st) { wAll += st[3] || 1; });
+    (function next() {
+      if (i >= steps.length) { done(); return; }
+      var st = steps[i++];
+      ySet('ku', wDone / wAll, st[0]); wDone += st[3] || 1;
+      yieldThen(function () {
+        var a = performance.now();
+        try { st[1](); } catch (e) { console.error(st[0], e); if (st[2]) { fail('島を組み立てられませんでした。島の地図をごらんください。'); return; } }
+        KU_LOG.push([st[0], Math.round(performance.now() - a)]);
+        next();
+      });
+    })();
+  }
+  function build(groundImg, miniImg, done) {
     var detail = noiseTex();
     // 地面
     var g = new THREE.BufferGeometry(), pos = new Float32Array(NX * NY * 3), uv = new Float32Array(NX * NY * 2);
@@ -319,29 +370,41 @@
     var seabed = new THREE.Mesh(new THREE.PlaneGeometry(30000, 30000), new THREE.MeshBasicMaterial({ color: 0x0d3f63 }));
     seabed.rotation.x = -Math.PI / 2; seabed.position.y = -46; seabed.userData.sea = true; scene.add(seabed);
 
-    var tagAt = scene.children.length;
+    var tagAt = scene.children.length, HOST;
     function tagNew(nm) { for (var ti = tagAt; ti < scene.children.length; ti++) if (!scene.children[ti].userData.bu) scene.children[ti].userData.bu = nm; tagAt = scene.children.length; }   // 確かめ用: どの部品が描いた物か(重さの調べ dougu/tests/zen_bunseki.py)
-    if (!plugHas('replacesMountain')) buildMountain(); else mountain = { dummy: true };
-    tagNew('山');
-    buildTown(); tagNew('町(島)');
-    buildLandmarks(); tagNew('目印(島)');
-    buildTrees(); tagNew('木(島)');
-    buildLamps(); tagNew('街灯(島)');
+    var NICE = { hito: '島の人たち', machi: '町並み', sora: '空', yama: '山の景色', med: '地中海の町', shima_xmas: 'クリスマスの飾り', kaisha: '島の会社', '区画読みこみ係': 'みんなの区画',
+      'ゲンさん': '工事の人たち', 'タケさん': '工事の人たち', '1階': '島の会社', '2階': '島の会社', '落とし穴うめ': '地面の仕上げ', 'みんなと記念撮影': '記念撮影', 'なかま': 'ほかの人と会う しくみ' };
+    function nice(nm) { nm = String(nm || '').replace(/[（(].*$/, ''); if (NICE[nm]) return NICE[nm]; return /[ぁ-んァ-ン一-龥]/.test(nm) ? nm : 'まわりの物'; }
+    var steps = [
+      ['山を組み立てています…', function () { if (!plugHas('replacesMountain')) buildMountain(); else mountain = { dummy: true }; tagNew('山'); }, true],
+      ['町を組み立てています…', function () { buildTown(); tagNew('町(島)'); }, true],
+      ['目じるしを置いています…', function () { buildLandmarks(); tagNew('目印(島)'); }, true],
+      ['木を植えています…', function () { buildTrees(); tagNew('木(島)'); }],
+      ['街灯をともしています…', function () { buildLamps(); tagNew('街灯(島)'); }],
+      ['タワー・崖の迷路・地下の鍾乳洞を作っています…(いちばん時間がかかります)', function () {
     if (window.OBRA_chikei) { try { OBRA_chikei.build({ THREE: THREE, scene: scene, Geo: Geo, V: V, hex: hex, glow: glow, hTerrain: hTerrain, W: W, camera: camera, renderer: renderer, getPos: hostPos, teleport: hostTeleport, setG: hostSetG, setPos: hostSetPos, look: function (yw, pt) { yaw = yw; if (pt !== undefined) pitch = pt; }, hint: function (t) { showHint(t); } }); chikeiReady = true; } catch (e) { console.error(e); } }
-    tagNew('地形の部品(chikei)');
+        tagNew('地形の部品(chikei)'); }, false, 9],
+      ['みんなの区画を並べています…', function () {
     if (window.OBRA_minna) { try { OBRA_minna.build({ THREE: THREE, scene: scene, Geo: Geo, V: V, hex: hex, glow: glow, hTerrain: hTerrain, camera: camera, getPos: hostPos, teleport: hostTeleport, look: function (yw) { yaw = yw; } }); } catch (e) { console.error(e); } }
-    var HOST = { THREE: THREE, scene: scene, Geo: Geo, V: V, hex: hex, glow: glow, hTerrain: hTerrain, ground: ground, canWalk: canWalk, W: W, camera: camera, renderer: renderer,
+      HOST = { THREE: THREE, scene: scene, Geo: Geo, V: V, hex: hex, glow: glow, hTerrain: hTerrain, ground: ground, canWalk: canWalk, W: W, camera: camera, renderer: renderer,
       getPos: hostPos, teleport: hostTeleport, hint: function (t) { showHint(t); }, sun: sun, hemi: hemi, sky: sky, skyU: skyU, stars: stars, sunDisc: sunDisc, sunDir: sunDir,
       timeName: function () { return timeName; }, TIMES: TIMES, mulberry: mulberry, canvasTex: canvasTex, view: function () { return view; },
       setPos: hostSetPos, setG: hostSetG, look: function (yw, pt) { yaw = yw; if (pt !== undefined) pitch = pt; } };   // 2026-11-30 乗り物で人を動かす(あそびの島)
-    tagNew('みんな');
-    window.OBRA_PLUGINS.forEach(function (q) { try { q.build(HOST); q._ok = true; } catch (e) { console.error('部品', q.name, e); } tagNew(q.name || '部品'); });
-    setupMini(miniImg);
-    setTime('day');
-    setView('walk');
-    goSpot('cave');
-    resize();
-    renderer.render(scene, camera);
+        tagNew('みんな'); }]
+    ];
+    var HEAVY = { 'ツリー': 3, shima_xmas: 2, '世界の市場': 2 };
+    window.OBRA_PLUGINS.forEach(function (q) {
+      steps.push([nice(q.name) + 'を組み立てています…', function () { try { q.build(HOST); q._ok = true; } catch (e) { console.error('部品', q.name, e); } tagNew(q.name || '部品'); }, false, HEAVY[q.name] || 1]);
+    });
+    steps.push(['仕上げ(光と色を合わせています)…', function () {
+      setupMini(miniImg);
+      setTime('day');
+      setView('walk');
+      goSpot('cave');
+      resize();
+      renderer.render(scene, camera);
+    }, true, 4]);
+    runSteps(steps, done);
   }
 
   // 西の山 ── 2026-11-26 ノブさん「手のひらを上に向けて、5本の指を曲げて何かを包みこむような形の山。
@@ -1152,6 +1215,7 @@
     document.getElementById('intro').hidden = true;
     if (QS.look && /^[A-Z][0-9]{1,2}$/.test(QS.look)) { goSpot('b_' + QS.look); return; }
     if (QS.look === 'calle' || QS.shitami) { goSpot('calle'); return; }
+    var yb = window.OBRA_yomi && OBRA_yomi.basho; if (yb) { goSpot(yb); return; }   // 2026-12-19 待っている間に「ここから はじめる」を選んだ人
     showHint('洞窟の外へ、東へ歩いてみてください');
   });
   var hintEl = document.getElementById('hint'), hintT = null;
@@ -1321,7 +1385,7 @@
   }
   function tick() {
     requestAnimationFrame(tick);
-    if (!W || !mountain) return;
+    if (!W || !mountain || !BUILT) return;
     if (window.OBRA_HOLD) { clock.getDelta(); return; }        // 2026-12-05 メダルの台を遊んでいる間は 島を描かない(スマホを軽く)
     var dt = Math.min(clock.getDelta(), 0.05), tt = clock.elapsedTime;
     if (view === 'walk') {
@@ -1462,7 +1526,7 @@
   var memTick = 0; setInterval(function () { memTick++; if (memTick < 30 || memTick % 4 === 0) { try { keiryou(); } catch (e) { console.error(e); } } }, 2500);
 
   // 確かめ用(自動チェックが使う)
-  window.__obra = { W: function () { return W; }, goSpot: goSpot, setTime: setTime, setView: setView, state: function () { return { x: pos.x, y: pos.y, g: pos.g, yaw: yaw, place: placeNow, view: view, time: timeName }; },
+  window.__obra = { kuLog: function () { return KU_LOG; }, W: function () { return W; }, goSpot: goSpot, setTime: setTime, setView: setView, state: function () { return { x: pos.x, y: pos.y, g: pos.g, yaw: yaw, place: placeNow, view: view, time: timeName }; },
     walk: function (sec, mxv, myv) { move.x = mxv || 0; move.y = myv === undefined ? -1 : myv; setTimeout(function () { move.x = move.y = 0; }, sec * 1000); },
     look: function (y, p) { yaw = y; pitch = p || 0; },
     step: function (meters, side) { var fx = -Math.sin(yaw), fy = Math.cos(yaw), rx = Math.cos(yaw), ry = Math.sin(yaw), n = Math.ceil(Math.abs(meters) / 0.4), sd = side || 0;   // 確かめ用: 前へ meters 歩く

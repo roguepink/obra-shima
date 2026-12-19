@@ -35,15 +35,19 @@
   var HAIRS = [['みじかい', '#3a2a1a', 'みじかい・黒'], ['みじかい', '#8a5a2b', 'みじかい・茶'], ['ながい', '#2b2116', 'ながい・黒'], ['ながい', '#c08a3e', 'ながい・金茶'], ['おだんご', '#3a2a1a', 'おだんご'], ['ふわふわ', '#b9b4ad', 'ふわふわ・銀']];
   var HATS = ['なし', 'キャップ', 'ベレー', '麦わら', 'ニット'];
 
+  var A2 = window.OBRA_avatar2 || null;   // 新しいアバター(avatar2.js・2026-12-19 第2版)。無いときは 古い人形
   var H = null, KARUI = false, MAXV = SLOTS, NIGHT = 0;
-  var MAT = null, MESH = null, UA = [], UB = [], UC = [], GEO_CACHE = {};
+  var MAT = null, MESH = null, FMAT = null, FMESH = null, ATLAS = null, ATLAS_TX = null, FACE_CACHE = {}, UA = [], UB = [], UC = [], GEO_CACHE = {};
   var me = load(), ws = null, myId = '', myCh = 0, status = 'off', why = '', retry = 0, retryT = 0, pingT = 0, kickOn = false, owner = false;
   var others = {}, order = [], slotIds = [], slotKey = null, hiddenIds = {}, log = [];
   var sendAcc = 0, last = null, lastSent = null, lastChat = 0, lastStamp = 0, selT = 0, uiT = 0, tt0 = 0;
   var ui = {};
 
   // ---------- 端末に覚える(名前と見た目だけ。なくても動く) ----------
-  function load() { try { var o = JSON.parse(localStorage.getItem('obra_nakama') || 'null'); if (o && typeof o.n === 'string' && Array.isArray(o.l)) return { n: o.n, l: o.l.slice(0, 3), on: o.on !== false }; } catch (e) {} return { n: '', l: [Math.floor(Math.random() * 12), Math.floor(Math.random() * 6), 0], on: true }; }
+  function load() { try { var o = JSON.parse(localStorage.getItem('obra_nakama') || 'null'); if (o && typeof o.n === 'string' && Array.isArray(o.l)) return { n: o.n, l: cleanL(A2 ? A2.encode(A2.decode(o.l)) : o.l.slice(0, 3)), on: o.on !== false }; } catch (e) {} return { n: '', l: A2 ? A2.encode(A2.omakase()) : [Math.floor(Math.random() * 12), Math.floor(Math.random() * 6), 0], on: true }; }
+  function cleanL(l) { return (Array.isArray(l) ? l : [0, 0, 0]).slice(0, 24).map(function (v) { v = v | 0; return v >= 0 && v < 128 ? v : 0; }); }
+  function lookOf(l) { return A2 ? A2.decode(l) : null; }
+  function dotColor(l) { if (A2) { var L = A2.decode(l); return L.topC; } return COLORS[l[0]] || '#888'; }
   function save() { try { localStorage.setItem('obra_nakama', JSON.stringify({ n: me.n, l: me.l, on: me.on })); } catch (e) {} }
   function dameUntil() { try { return +(localStorage.getItem('obra_nakama_dame') || 0); } catch (e) { return 0; } }
   function taishouKey() { try { return sessionStorage.getItem('obra_nakama_k') || ''; } catch (e) { return ''; } }
@@ -63,6 +67,7 @@
   };
   function buildAvatar(T, l) {
     var key = l.join(','); if (GEO_CACHE[key]) return GEO_CACHE[key];
+    if (A2) { var g2 = A2.islandGeo(T, A2.decode(l)); g2.L = A2.decode(l); GEO_CACHE[key] = g2; return g2; }
     var P = new Parts(T), top = COLORS[l[0]] || COLORS[0], hr = HAIRS[l[1]] || HAIRS[0], hat = HATS[l[2]] || 'なし';
     var skin = '#f1c9a5', bot = '#3a3f4c', shoe = '#2b2a2e', hair = hr[1], style = hr[0];
     var HY = 1.22, HR = 0.25, SH = 0.18;
@@ -111,11 +116,12 @@
     else if (hat === 'キャップ') { P.add(new T.SphereGeometry(HR + 0.02, 10, 3, 0, Math.PI * 2, 0, Math.PI / 2), top, [0, HY + 0.05, 0]); P.add(new T.CylinderGeometry(0.17, 0.17, 0.02, 8), top, [0, HY + 0.06, 0.2], [0.12, 0, 0]); }
     else if (hat === 'ニット') { P.add(new T.SphereGeometry(HR + 0.025, 10, 4, 0, Math.PI * 2, 0, 1.45), top, [0, HY + 0.05, 0]); P.add(new T.TorusGeometry(HR + 0.012, 0.04, 4, 10), top, [0, HY + 0.085, 0], [Math.PI / 2, 0, 0]); ball(0.075, '#ffffff', [0, HY + HR + 0.1, 0]); }
     var r = { p: new Float32Array(P.p), n: new Float32Array(P.n), c: new Float32Array(P.c), k: new Float32Array(P.k), top: HY + HR + (hatOn ? 0.22 : 0.05) };
+    r.v = new Float32Array(r.k.length * 2); for (var vi = 0; vi < r.k.length; vi++) { r.v[vi * 2] = r.k[vi] > 2.5 ? 0.87 : 0.46; r.v[vi * 2 + 1] = 0.18; }   // 回す高さ・肩の横
     GEO_CACHE[key] = r; return r;
   }
 
   // ---------- 全員を 1つの形に(描く側で 1人ずつ 動かす) ----------
-  var VS_HEAD = 'uniform vec4 nkA[' + SLOTS + ']; uniform vec4 nkB[' + SLOTS + ']; uniform vec4 nkC[' + SLOTS + ']; attribute float aW; attribute float aP;\n';
+  var VS_HEAD = 'uniform vec4 nkA[' + SLOTS + ']; uniform vec4 nkB[' + SLOTS + ']; uniform vec4 nkC[' + SLOTS + ']; attribute float aW; attribute float aP; attribute vec2 aV;\n';
   var VS_NORMAL = [
     '#include <beginnormal_vertex>',
     'int nkI = int(aW + 0.5); vec4 nA = nkA[nkI]; vec4 nB = nkB[nkI]; vec4 nC = nkC[nkI];',
@@ -129,10 +135,10 @@
   ].join('\n');
   var VS_POS = [
     '#include <begin_vertex>',
-    'float nkPv = aP > 2.5 ? 0.87 : 0.46;',
+    'float nkPv = aV.x;',
     'vec3 nkQ = transformed - vec3(0.0, nkPv, 0.0);',
     'nkQ = vec3(nkQ.x, nkQ.y * nkCs - nkQ.z * nkSn, nkQ.y * nkSn + nkQ.z * nkCs);',
-    'if (aP > 3.5) { nkQ.x += 0.18; nkQ = vec3(nkQ.x * nkZc - nkQ.y * nkZs, nkQ.x * nkZs + nkQ.y * nkZc, nkQ.z); nkQ.x -= 0.18; }',
+    'if (aP > 3.5) { nkQ.x += aV.y; nkQ = vec3(nkQ.x * nkZc - nkQ.y * nkZs, nkQ.x * nkZs + nkQ.y * nkZc, nkQ.z); nkQ.x -= aV.y; }',
     'nkQ += vec3(0.0, nkPv, 0.0); nkQ *= nB.w;',
     'transformed = vec3(nkQ.x * nkYc + nkQ.z * nkYs, nkQ.y + nB.z, -nkQ.x * nkYs + nkQ.z * nkYc) + nA.xyz;'
   ].join('\n');
@@ -145,23 +151,57 @@
       sh.uniforms.nkA = { value: UA }; sh.uniforms.nkB = { value: UB }; sh.uniforms.nkC = { value: UC };
       sh.vertexShader = VS_HEAD + sh.vertexShader.replace('#include <beginnormal_vertex>', VS_NORMAL).replace('#include <begin_vertex>', VS_POS);
     };
-    MAT.customProgramCacheKey = function () { return 'obra-nakama-1'; };
+    MAT.customProgramCacheKey = function () { return 'obra-nakama-2'; };
     MESH = new T.Mesh(new T.BufferGeometry(), MAT);
     MESH.name = 'ほかの人(なかま)'; MESH.frustumCulled = false; MESH.castShadow = false; MESH.receiveShadow = true; MESH.visible = false;
     H.scene.add(MESH);
+    if (A2) {   // 顔の絵(30人分を 1枚の絵に並べて 1回で描く)
+      ATLAS = document.createElement('canvas'); ATLAS.width = ATLAS.height = 1024;
+      ATLAS_TX = new T.CanvasTexture(ATLAS); ATLAS_TX.colorSpace = T.SRGBColorSpace;
+      FMAT = new T.MeshLambertMaterial({ map: ATLAS_TX, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, emissive: 0x16130f });
+      FMAT.emissiveIntensity = NIGHT; H.glow(FMAT, 1);
+      FMAT.onBeforeCompile = MAT.onBeforeCompile; FMAT.customProgramCacheKey = function () { return 'obra-nakama-2f'; };
+      FMESH = new T.Mesh(new T.BufferGeometry(), FMAT); FMESH.name = 'ほかの人の顔'; FMESH.frustumCulled = false; FMESH.renderOrder = 2; FMESH.visible = false;
+      H.scene.add(FMESH);
+    }
+  }
+  function faceCell(L) {   // 1人の顔の絵(128 の大きさ。同じ見た目は 使い回す)
+    var k = A2.lookKey(L); if (FACE_CACHE[k]) return FACE_CACHE[k];
+    var cv = document.createElement('canvas'); cv.width = cv.height = 128; cv.getContext('2d').drawImage(A2.face(L), 0, 0, 128, 128);
+    FACE_CACHE[k] = cv; return cv;
   }
   function rebuild(ids) {
     var T = H.THREE, parts = ids.map(function (id) { return buildAvatar(T, others[id].l); }), nv = 0, i;
     parts.forEach(function (q) { nv += q.p.length / 3; });
-    var P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), C = new Float32Array(nv * 3), W = new Float32Array(nv), K = new Float32Array(nv), o = 0;
-    parts.forEach(function (q, s) { P.set(q.p, o * 3); N.set(q.n, o * 3); C.set(q.c, o * 3); K.set(q.k, o); for (i = 0; i < q.p.length / 3; i++) W[o + i] = s; o += q.p.length / 3; others[ids[s]].top = q.top; });
+    var P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), C = new Float32Array(nv * 3), W = new Float32Array(nv), K = new Float32Array(nv), AV = new Float32Array(nv * 2), o = 0;
+    parts.forEach(function (q, s) { P.set(q.p, o * 3); N.set(q.n, o * 3); C.set(q.c, o * 3); K.set(q.k, o); AV.set(q.v, o * 2); for (i = 0; i < q.p.length / 3; i++) W[o + i] = s; o += q.p.length / 3; others[ids[s]].top = q.top; });
     var g = new T.BufferGeometry();
     g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('normal', new T.BufferAttribute(N, 3)); g.setAttribute('color', new T.BufferAttribute(C, 3));
-    g.setAttribute('aW', new T.BufferAttribute(W, 1)); g.setAttribute('aP', new T.BufferAttribute(K, 1));
+    g.setAttribute('aW', new T.BufferAttribute(W, 1)); g.setAttribute('aP', new T.BufferAttribute(K, 1)); g.setAttribute('aV', new T.BufferAttribute(AV, 2));
     g.boundingSphere = new T.Sphere(new T.Vector3(), 1e5); g.userData.keep = true;   // keep: 島の「記憶を へらす」係に 形をさわらせない(すぐ作り直すので)
     MESH.geometry.dispose(); MESH.geometry = g;
+    if (FMESH) rebuildFaces(T, parts);
     slotIds = ids; ids.forEach(function (id, s) { others[id].slot = s; });
     for (i = ids.length; i < SLOTS; i++) UB[i].w = 0;
+  }
+
+  function rebuildFaces(T, parts) {
+    var cx = ATLAS.getContext('2d'), fv = 0, i; cx.clearRect(0, 0, 1024, 1024);
+    parts.forEach(function (q) { if (q.face) fv += q.face.p.length / 3; });
+    var P = new Float32Array(fv * 3), N = new Float32Array(fv * 3), U = new Float32Array(fv * 2), W = new Float32Array(fv), K = new Float32Array(fv), AV = new Float32Array(fv * 2), o = 0;
+    parts.forEach(function (q, s) {
+      if (!q.face) return;
+      var col = s % 8, row = Math.floor(s / 8), n = q.face.p.length / 3;
+      cx.drawImage(faceCell(q.L), col * 128, row * 128);
+      P.set(q.face.p, o * 3); N.set(q.face.n, o * 3);
+      for (i = 0; i < n; i++) { U[(o + i) * 2] = (col + q.face.uv[i * 2]) / 8; U[(o + i) * 2 + 1] = 1 - (row + 1) / 8 + q.face.uv[i * 2 + 1] / 8; W[o + i] = s; AV[(o + i) * 2] = q.J.HIP; AV[(o + i) * 2 + 1] = q.J.S[0]; }
+      o += n;
+    });
+    var g = new T.BufferGeometry();
+    g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('normal', new T.BufferAttribute(N, 3)); g.setAttribute('uv', new T.BufferAttribute(U, 2));
+    g.setAttribute('aW', new T.BufferAttribute(W, 1)); g.setAttribute('aP', new T.BufferAttribute(K, 1)); g.setAttribute('aV', new T.BufferAttribute(AV, 2));
+    g.boundingSphere = new T.Sphere(new T.Vector3(), 1e5); g.userData.keep = true;
+    FMESH.geometry.dispose(); FMESH.geometry = g; ATLAS_TX.needsUpdate = true;
   }
 
   // ---------- 画面の部品 ----------
@@ -188,6 +228,15 @@
     '#nkPanel .nkCh { display: flex; flex-wrap: wrap; gap: 6px; }',
     '#nkPanel .nkCh button { border: 1px solid var(--line); background: transparent; border-radius: 999px; padding: 7px 11px; min-height: 38px; font-size: 13.5px; color: var(--fg); }',
     '#nkPanel .nkCh button[aria-pressed=true] { background: var(--gold); color: #1a1408; border-color: var(--gold); font-weight: 700; }',
+    '#nkPanel .nkLook { display: flex; gap: 10px; align-items: center; }',
+    '#nkPanel .nkPrev { width: 150px; height: 200px; flex: none; border-radius: 12px; background: radial-gradient(circle at 50% 42%, rgba(255,240,220,.16), rgba(255,255,255,.03) 70%); }',
+    '#nkPanel .nkLookSide { display: grid; gap: 8px; align-content: center; }',
+    '#nkPanel .nkMihon { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }',
+    '#nkPanel .nkMihon button { height: 68px; padding: 0; border-radius: 9px; border: 2px solid transparent; background: #1b2240 url(avatar/mihon.jpg) 0 0 / 600% 600% no-repeat; }',
+    '#nkPanel .nkMihon button[aria-pressed=true] { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }',
+    '#nkPanel .nkSw.nkSw10 { grid-template-columns: repeat(10, 1fr); gap: 5px; }',
+    '#nkPanel .nkSw.nkSw10 button { height: 28px; border-radius: 8px; }',
+    '#nkPanel .nkTabs button { padding: 7px 13px; }',
     '#nkPanel .nkStamps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }',
     '#nkPanel .nkStamps button { border: 1px solid var(--line); background: rgba(255,255,255,.04); border-radius: 12px; padding: 4px 2px; min-height: 48px; font-size: 22px; line-height: 1.1; color: var(--fg); }',
     '#nkPanel .nkStamps button small { display: block; font-size: 11px; color: var(--soft); }',
@@ -225,7 +274,7 @@
     document.body.appendChild(ui.btn); document.body.appendChild(ui.panel); document.body.appendChild(ui.toast);
     drawPanel(); drawBtn();
   }
-  function setPanel(open) { ui.panel.hidden = !open; ui.btn.setAttribute('aria-expanded', open ? 'true' : 'false'); if (open) drawPanel(); }
+  function setPanel(open) { ui.panel.hidden = !open; ui.btn.setAttribute('aria-expanded', open ? 'true' : 'false'); if (open) drawPanel(); else closePreview(); }
   function toast(t) { ui.toast.textContent = t; ui.toast.style.opacity = '1'; clearTimeout(ui.toastT); ui.toastT = setTimeout(function () { ui.toast.style.opacity = '0'; }, 2600); }
   function count() { return order.length + (status === 'on' ? 1 : 0); }
   function drawBtn() {
@@ -244,28 +293,110 @@
     if (!me.n) return ['名前を決めると、ほかの人と会えます。', false];
     return ['いまは つながっていません。ひとりの島は そのまま歩けます。' + (retryT ? '(少ししたら また つなぎます)' : ''), true];
   }
+  // ---------- 見た目を選ぶ(新しいアバター) ----------
+  var TAB = 0, TABS = ['頭', '髪', '顔', '上', '下', '小物'], PV = { R: null, cv: null };
+  var FACE_NAMES = { 'えがお': 'えがお', 'にこっ': 'にっこり', 'ほほえみ': 'ほほえみ', 'びっくり': 'びっくり' };
+  function previewCanvas() { if (!PV.cv) { PV.cv = document.createElement('canvas'); PV.cv.className = 'nkPrev'; PV.cv.width = 300; PV.cv.height = 400; PV.cv.setAttribute('aria-label', 'いまの見た目'); } return PV.cv; }
+  function drawPreview() {   // 選んでいる間だけ 小さな描き場を作る(閉じたら すぐ捨てる)
+    if (!A2 || !H || !PV.cv) return;
+    var T = H.THREE, d = null;
+    try {
+      if (!PV.R) { PV.R = new T.WebGLRenderer({ canvas: PV.cv, alpha: true, antialias: true, powerPreference: 'low-power' }); PV.R.setPixelRatio(1); PV.R.setSize(300, 400, false); PV.R.setClearColor(0x000000, 0); PV.R.outputColorSpace = T.SRGBColorSpace; }
+      d = A2.doll(T, A2.decode(me.l), { pose: 'てをふる' });
+      var sc = new T.Scene(); sc.add(d);
+      var top = d.userData.top, ty = top * 0.5, dist = (top * 1.1 / 2) / Math.tan(8 * Math.PI / 180), cam = new T.PerspectiveCamera(16, 0.75, 0.1, 60);
+      cam.position.set(dist * Math.sin(0.3), ty + 0.15, dist * Math.cos(0.3)); cam.lookAt(0, ty, 0);
+      PV.R.render(sc, cam);
+    } catch (e) {}
+    if (d) d.traverse(function (o) { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } });
+  }
+  function closePreview() { if (PV.R) { try { PV.R.dispose(); PV.R.forceContextLoss(); } catch (e) {} PV.R = null; } PV.cv = null; }
+  function lookEditor(P) {
+    var L = A2.decode(me.l), key = me.l.join(',');
+    function set(fn) { fn(L); me.l = A2.encode(L); drawPanel(); }
+    var top = el('div', 'nkLook'); top.appendChild(previewCanvas());
+    var side = el('div', 'nkLookSide');
+    side.appendChild(btn('nkGo', '🎲 おまかせ', function () { me.l = A2.encode(A2.omakase()); drawPanel(); }));
+    side.appendChild(el('p', 'nkNote', '見本を えらんで、下の「着せかえ」で 好きなところを 変えられます。'));
+    top.appendChild(side); P.appendChild(top);
+    P.appendChild(el('h3', null, '見本から えらぶ'));
+    var g = el('div', 'nkMihon');
+    A2.LOOKS.forEach(function (Lk, i) {
+      var b = btn('', '', function () { var c = A2.copy(Lk); delete c.name; me.l = A2.encode(c); drawPanel(); });
+      b.style.backgroundPosition = ((i % 6) * 20) + '% ' + (Math.floor(i / 6) * 20) + '%';
+      b.setAttribute('aria-label', Lk.name); b.title = Lk.name; b.setAttribute('aria-pressed', A2.lookKey(Lk) === key ? 'true' : 'false'); g.appendChild(b);
+    });
+    P.appendChild(g);
+    P.appendChild(el('h3', null, '着せかえ'));
+    var tb = el('div', 'nkCh nkTabs');
+    TABS.forEach(function (t, i) { var b = btn('', t, function () { TAB = i; drawPanel(); }); b.setAttribute('aria-pressed', TAB === i ? 'true' : 'false'); tb.appendChild(b); });
+    P.appendChild(tb);
+    function chips(label, list, cur, fn, names) {
+      if (label) P.appendChild(el('h3', null, label));
+      var d = el('div', 'nkCh');
+      list.forEach(function (v) { var b = btn('', (names && names[v]) || v, function () { set(function (x) { fn(x, v); }); }); b.setAttribute('aria-pressed', v === cur ? 'true' : 'false'); d.appendChild(b); });
+      P.appendChild(d);
+    }
+    function swatches(label, list, cur, fn) {   // cur: 色(文字) か 番号
+      P.appendChild(el('h3', null, label));
+      var d = el('div', 'nkSw nkSw10');
+      list.forEach(function (c, i) { var b = btn('', '', function () { set(function (x) { fn(x, c, i); }); }); b.style.background = c; b.setAttribute('aria-label', label + ' ' + (i + 1)); b.setAttribute('aria-pressed', (c === cur || i === cur) ? 'true' : 'false'); d.appendChild(b); });
+      P.appendChild(d);
+    }
+    var O = A2.OPT, SW = A2.SWATCH;
+    if (TAB === 0) {
+      chips('', O.hat, L.hat, function (x, v) { x.hat = v; });
+      if (['ニット', 'ベレー', 'キャップ', 'リボン'].indexOf(L.hat) >= 0) swatches('帽子・リボンの色', SW, L.hatC, function (x, c) { x.hatC = c; });
+    } else if (TAB === 1) {
+      chips('', O.hair, L.hair, function (x, v) { x.hair = v; });
+      swatches('髪の色', A2.HAIR_C, L.hairC, function (x, c, i) { x.hairC = i; });
+      chips('アホ毛(頭の上の ぴょんと はねた毛)', ['なし', 'あり'], L.ahoge ? 'あり' : 'なし', function (x, v) { x.ahoge = v === 'あり'; });
+    } else if (TAB === 2) {
+      chips('', O.face, L.face, function (x, v) { x.face = v; }, FACE_NAMES);
+      chips('顔だち', O.kao, L.kao || 'かわいい', function (x, v) { x.kao = v; }, { 'かわいい': 'かわいい(まつげ・ほお)', 'きりっ': 'きりっ(男の子・男の人)' });
+      swatches('目の色', A2.EYE_C, L.eye, function (x, c, i) { x.eye = i; });
+      swatches('はだの色', A2.SKINS, L.skin, function (x, c, i) { x.skin = i; });
+      chips('体', O.body, L.body, function (x, v) { x.body = v; }, { 'ふつう': 'ふつう', 'ちび': 'ちいさい', 'おとこ': '大人の男の人(背が高い)' });
+    } else if (TAB === 3) {
+      chips('', O.top, L.top, function (x, v) { x.top = v; });
+      swatches('上の色', SW, L.topC, function (x, c) { x.topC = c; });
+      swatches('えり・そで口の色', SW, L.top2, function (x, c) { x.top2 = c; });
+    } else if (TAB === 4) {
+      chips('', O.bot, L.bot, function (x, v) { x.bot = v; });
+      swatches('下の色', SW, L.botC, function (x, c) { x.botC = c; });
+      if (L.bot !== 'ズボン') swatches('くつした', SW, L.leg, function (x, c) { x.leg = c; });
+      swatches('くつ', SW, L.shoe, function (x, c) { x.shoe = c; });
+    } else {
+      chips('', O.item, L.item, function (x, v) { x.item = v; });
+      if (L.item !== 'なし') swatches('小物の色', SW, L.itemC, function (x, c) { x.itemC = c; });
+    }
+  }
   function drawPanel() {
     var P = ui.panel; if (!P) return; P.innerHTML = '';
     var t = el('div', 'nkTitle'); t.appendChild(el('b', null, 'ほかの人と いっしょに歩く')); t.appendChild(btn('nkX', 'とじる ✕', function () { setPanel(false); })); P.appendChild(t);
     var s = statusText(), sp = el('div', 'nkSt' + (s[1] ? ' ng' : ''), s[0]); sp.setAttribute('role', 'status'); P.appendChild(sp);
+    if (window.OBRA_kinen && OBRA_kinen.ready()) { var kb = btn('nkGo', '📸 みんなと記念撮影', function () { setPanel(false); OBRA_kinen.open(); }); kb.style.width = '100%'; P.appendChild(kb); }   // 2026-12-19 記念撮影(kinen.js)
     var editing = !me.n || ui.edit;
     if (editing) {
       P.appendChild(el('h3', null, 'あなたの名前(' + M.NAME_MAX + '文字まで・ニックネーム)'));
       var inp = el('input'); inp.type = 'text'; inp.id = 'nkName'; inp.maxLength = 20; inp.value = me.n || ''; inp.placeholder = '例: たびびと'; inp.autocomplete = 'off'; quiet(inp); P.appendChild(inp);
       var nmNg = el('div', 'nkSt ng', ''); P.appendChild(nmNg);
+      if (A2) { lookEditor(P); setTimeout(drawPreview, 0); }
+      else {
       P.appendChild(el('h3', null, '体の色'));
       var sw = el('div', 'nkSw'); COLORS.forEach(function (c, i) { var b = btn('', '', function () { me.l[0] = i; drawPanel(); }); b.style.background = c; b.setAttribute('aria-label', COLOR_NAMES[i]); b.setAttribute('aria-pressed', me.l[0] === i ? 'true' : 'false'); sw.appendChild(b); }); P.appendChild(sw);
       P.appendChild(el('h3', null, '髪'));
       var hh = el('div', 'nkCh'); HAIRS.forEach(function (h, i) { var b = btn('', h[2], function () { me.l[1] = i; drawPanel(); }); b.setAttribute('aria-pressed', me.l[1] === i ? 'true' : 'false'); hh.appendChild(b); }); P.appendChild(hh);
       P.appendChild(el('h3', null, '帽子'));
       var ht = el('div', 'nkCh'); HATS.forEach(function (h, i) { var b = btn('', h, function () { me.l[2] = i; drawPanel(); }); b.setAttribute('aria-pressed', me.l[2] === i ? 'true' : 'false'); ht.appendChild(b); }); P.appendChild(ht);
+      }
       var go = btn('nkGo', 'この名前で 島に入る', function () {
         var r = M.name(inp.value, !!taishouKey());
         if (!r.ok) { nmNg.textContent = r.why; return; }
-        me.n = r.name; me.on = true; ui.edit = false; save(); reconnect(); drawPanel(); drawBtn();
+        me.n = r.name; me.on = true; ui.edit = false; save(); closePreview(); reconnect(); drawPanel(); drawBtn();
       });
       P.appendChild(go);
-      if (me.n) P.appendChild(btn('nkSub', 'やめる(前のまま)', function () { ui.edit = false; me = load(); drawPanel(); }));
+      if (me.n) P.appendChild(btn('nkSub', 'やめる(前のまま)', function () { ui.edit = false; me = load(); closePreview(); drawPanel(); }));
       inp.addEventListener('input', function () { nmNg.textContent = ''; });
     } else {
       var row = el('div', 'nkRow'); row.appendChild(el('span', null, 'あなた: ')); var mn = el('b', null, me.n); mn.style.color = 'var(--gold)'; mn.style.flex = '1'; row.appendChild(mn);
@@ -288,7 +419,7 @@
       if (!order.length) li.appendChild(el('div', 'nkSt', 'まだ だれもいません。だれかが来ると、ここに出ます。'));
       var pos = H.getPos();
       order.forEach(function (id) {
-        var o = others[id], r = el('div', 'nkP'), dot = el('i'); dot.style.background = COLORS[o.l[0]] || '#888'; r.appendChild(dot);
+        var o = others[id], r = el('div', 'nkP'), dot = el('i'); dot.style.background = dotColor(o.l); r.appendChild(dot);
         var nm = el('span', null, (o.o ? '👑 ' : '') + o.n); r.appendChild(nm);
         if (o.cur) r.appendChild(el('small', null, Math.round(Math.hypot(o.cur.x - pos.x, o.cur.y - pos.y)) + 'm'));
         r.appendChild(btn('nkSub', hiddenIds[id] ? '見えるように' : '見えなくする', function () { setHidden(id, !hiddenIds[id]); drawPanel(); }));
@@ -377,7 +508,7 @@
     if (!o || !o.id || o.id === myId) return;
     var l = Array.isArray(o.l) ? o.l : [0, 0, 0];
     var x = others[o.id] || { id: o.id, buf: [], ph: Math.random() * 6, amp: 0, hop: 0, wave: 0, slot: -1, cur: null, ang: 0 };
-    x.n = String(o.n || '').slice(0, 20); x.l = [l[0] | 0, l[1] | 0, l[2] | 0]; x.o = o.o ? 1 : 0;
+    x.n = String(o.n || '').slice(0, 20); x.l = cleanL(l); x.o = o.o ? 1 : 0;
     if (!others[o.id]) { others[o.id] = x; order.push(o.id); makeTag(x); }
     if (o.p) pushPos(x, o.p, 1, now);
     slotKey = null;     // 描く人を 選び直す
@@ -387,7 +518,7 @@
     if (o.tag && o.tag.parentNode) o.tag.parentNode.removeChild(o.tag);
     delete others[id]; order = order.filter(function (k) { return k !== id; }); slotKey = null;
   }
-  function clearOthers() { order.slice().forEach(removeOther); myId = ''; slotIds = []; slotKey = null; if (MESH) MESH.visible = false; }
+  function clearOthers() { order.slice().forEach(removeOther); myId = ''; slotIds = []; slotKey = null; if (MESH) MESH.visible = false; if (FMESH) FMESH.visible = false; }
   function pushPos(o, p, warp, now) {
     if (!Array.isArray(p) || p.length < 4) return;
     var s = { t: now, x: +p[0], y: +p[1], g: +p[2], a: +p[3], m: p[4] | 0 };
@@ -481,7 +612,7 @@
       var key = cand.map(function (id) { return id + ':' + others[id].l.join(''); }).join('|');
       if (key !== slotKey) { order.forEach(function (id) { others[id].slot = -1; }); rebuild(cand); slotKey = key; }
     }
-    MESH.visible = slotIds.length > 0;
+    MESH.visible = slotIds.length > 0; if (FMESH) FMESH.visible = MESH.visible;
     // 1人ずつ: 位置・向き・足のふり・はねる・手をふる
     var cam = H.camera, W = ui.labels.clientWidth, Hh = ui.labels.clientHeight, photo = document.body.classList.contains('photo');
     if (!V3) V3 = new H.THREE.Vector3();
@@ -536,13 +667,13 @@
       if (me.n && me.on) setTimeout(connect, 800);
       document.addEventListener('visibilitychange', function () { if (!document.hidden && me.n && me.on && !ws && !retryT) connect(); });
     },
-    time: function (name, L) { NIGHT = L.night; if (MAT) MAT.emissiveIntensity = NIGHT; },
+    time: function (name, L) { NIGHT = L.night; if (MAT) MAT.emissiveIntensity = NIGHT; if (FMAT) FMAT.emissiveIntensity = NIGHT; },
     tick: function (dt, tt) { tick(dt, tt); },
     mini: function (ctx, toPx) {           // 右下の小さい地図に ほかの人を 点で(遠くの人も ここで分かる)
       order.forEach(function (id) {
         var o = others[id]; if (!o.cur || hiddenIds[id]) return;
         var q = toPx(o.cur.x, o.cur.y);
-        ctx.beginPath(); ctx.arc(q[0], q[1], 5, 0, Math.PI * 2); ctx.fillStyle = COLORS[o.l[0]] || '#fff'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#fffaf0'; ctx.stroke();
+        ctx.beginPath(); ctx.arc(q[0], q[1], 5, 0, Math.PI * 2); ctx.fillStyle = dotColor(o.l); ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#fffaf0'; ctx.stroke();
       });
     }
   });
@@ -559,6 +690,9 @@
     on: function () { me.on = true; save(); reconnect(); },
     log: function () { return log.slice(); },
     _kick: function (id) { kick(id); },
+    me: function () { return { n: me.n, l: me.l.slice(), look: lookOf(me.l) }; },                        // 記念撮影(kinen.js)が 使う
+    avatarGeo: function (T, l) { return buildAvatar(T, l); },
+    openEdit: function () { ui.edit = true; setPanel(true); },
     tris: function () { return MESH && MESH.geometry.attributes.position ? MESH.geometry.attributes.position.count / 3 : 0; }
   };
 })();

@@ -682,7 +682,7 @@
     S.parts.stage = 1;
   }
 
-  // ================= ビーチサイドの 冬の屋台(今風の海の家: 焼杉+流木色の板+ガラス・ゆるい片流れの屋根・テラス・ハイスツール) =================
+  // ================= ビーチサイドの 冬の屋台(今風の海の家: 焼杉+流木色の板・ゆるい片流れの屋根。店の床は 前の砂から 2段 上・お客さんは 砂浜に立って買う 2026-12-19) =================
   var STALLCREW = [], DAYM = null;
   // 屋根の模様(2026-12-18 第6ラウンド): 板金の たてぶきの 1枚ずつの色むら+つなぎめのすじ+あて板(さび・雨のあと)+ふちの木。のっぺりを やめる
   function roofDress(WV, rx0, rx1, yfr, yb2, zf, zb, t, sd) {
@@ -709,11 +709,6 @@
     var CH = [0.26, 0.22, 0.2], CH2 = [0.34, 0.29, 0.26], DW = [0.80, 0.74, 0.64], OAK = [0.68, 0.49, 0.31], STEEL = [0.55, 0.58, 0.62], COP = [0.72, 0.42, 0.25], ICE = [0.80, 0.92, 0.98], GLS = [0.8, 0.92, 0.97];
     var WOOL = [[0.66, 0.2, 0.17], [0.2, 0.36, 0.44], [0.84, 0.68, 0.42], [0.36, 0.42, 0.32], [0.9, 0.86, 0.78]];
     function tone(c, k) { var f = 1 + (r() - 0.5) * k; return [c[0] * f, c[1] * f, c[2] * f]; }
-    function stool(x, y, z, h, rr, c, legc) {
-      WV.beam([x, y, z + h], [x, y, z + h + 0.06], rr, rr, 10, c, true);
-      for (var q = 0; q < 3; q++) { var a = q * TAU / 3 + 0.5; WV.beam([x + Math.cos(a) * rr * 0.75, y + Math.sin(a) * rr * 0.75, z + h], [x + Math.cos(a) * rr * 1.05, y + Math.sin(a) * rr * 1.05, z], 0.02, 0.02, 5, legc); }
-      WV.beam([x, y, z + h * 0.36], [x, y, z + h * 0.38], rr * 0.95, rr * 0.95, 8, legc, false);
-    }
     function blanket(x, y, z, rr, c) {                                // スツールのひざかけ: 座面にかぶせて 前へ 布のように たれる(9枚の細い布を 弓なりに・長さと ふくらみを ばらして・すそに 白っぽい しま)
       var NS = 9, i, hemc = [0.93, 0.9, 0.82];
       CV.disc(x, y, z + 0.004, rr * 1.04, 12, mulc(c, 1.04)); CV.disc(x - rr * 0.2, y + rr * 0.1, z + 0.012, rr * 0.5, 8, mulc(c, 0.93));            // 座面(かぶせた布・ふくらみ)
@@ -764,9 +759,17 @@
     function tray(x, y, z, w, d) { WV.box(x, y, z, w, d, 0.025, 0, mulc(OAK, 0.95)); WV.box(x, y - d / 2, z, w, 0.025, 0.07, 0, OAK); WV.box(x, y + d / 2, z, w, 0.025, 0.07, 0, OAK); WV.box(x - w / 2, y, z, 0.025, d, 0.07, 0, OAK); WV.box(x + w / 2, y, z, 0.025, d, 0.07, 0, OAK); }
     for (var k = 0; k < shops.length; k++) {
       var sh = shops[k], cx = Z['x'][0] + Z['間'] * k, yF = dy[0], yB = dy[1], zs = [hT(cx - 3, yF - 3), hT(cx + 3, yF - 3), hT(cx - 3, yB), hT(cx + 3, yB), hT(cx, yc)], zmax = Math.max.apply(null, zs), zmin = Math.min.apply(null, zs);
-      var zp = zmax + plat, zT = zmax + 0.1, zc = zp + 1.07, zf = zp + 2.55, zb = zp + 3.12, yfr = yF - 0.78, kind = sh['種類'], x0 = cx - W / 2, x1 = cx + W / 2, hB = 3.1;
+      // 2026-12-19 ノブさん「下から 店の人の顔が見えない・台に登ると近すぎて カウンターが透ける」→ 店の床は「前の砂」から 2段(台の高さ)上げ、カウンターは 店の人の こし(床+0.62・前の砂から 約1.1m=キッチンカーの 受けわたし台くらい)に。
+      //   お客さんは 砂浜に立って買う(テラスは なくした)。前は 砂が 北へ のぼっているので、うしろの角(zmax)ではなく 前の砂(sF)を もとにする(前は うしろの角から 測って カウンターが 目より 高かった)
+      var sF = Math.min(hT(cx - W / 2, yF), hT(cx, yF), hT(cx + W / 2, yF)), zs0 = Math.min(sF, hT(cx - W / 2, yF - 0.4), hT(cx + W / 2, yF - 0.4)) - 0.15;
+      var zp = Math.max(sF + plat, zmax + 0.1), zc = zp + 0.62, zf = zp + 2.55, zb = zp + 3.12, yfr = yF - 0.78, kind = sh['種類'], x0 = cx - W / 2, x1 = cx + W / 2, hB = 3.1, ycc = yF + 0.04;
       // 土台と床
       G.vw.box(cx, yc, zmin - 0.4, W, D, zp - zmin + 0.4, 0, C0.oldw);
+      // 店の人の出入り口(右の壁の うしろ寄り): 木の戸+ 2段の 踏み台(床が 2段 上がっているのが わかる)
+      WV.quad([x1 + 0.006, yB - 1.25, zp], [x1 + 0.006, yB - 0.45, zp], [x1 + 0.006, yB - 0.45, zp + 1.95], [x1 + 0.006, yB - 1.25, zp + 1.95], mulc(CH2, 0.8), null, [1, 0, 0]);
+      WV.box(x1 + 0.01, yB - 0.85, zp + 1.95, 0.03, 0.9, 0.06, 0, OAK); WV.box(x1 + 0.03, yB - 1.12, zp + 0.95, 0.04, 0.05, 0.05, 0, STEEL);
+      var stA = hT(x1 + 0.5, yB - 0.85) - 0.1; WV.box(x1 + 0.42, yB - 0.85, stA, 0.84, 0.86, zp - plat / 2 - stA, 0, tone(OAK, 0.15)); WV.box(x1 + 0.2, yB - 0.85, stA, 0.4, 0.86, zp - 0.02 - stA, 0, tone(OAK, 0.15));
+      addRect(x1 + 0.42, yB - 0.85, 0.42, 0.43, 0, 0.3);
       // うしろの壁(焼杉のたて板)・よこの壁(流木色の横板)
       WV.quad([x0, yB - 0.04, zp], [x1, yB - 0.04, zp], [x1, yB - 0.04, zp + hB], [x0, yB - 0.04, zp + hB], mulc(CH, 0.7));
       for (var j = 0, nb = Math.round(W / 0.42); j < nb; j++) { var xa = x0 + j * W / nb + 0.015, xb = x0 + (j + 1) * W / nb - 0.015; WV.quad([xa, yB - 0.055, zp], [xb, yB - 0.055, zp], [xb, yB - 0.055, zp + hB], [xa, yB - 0.055, zp + hB], tone(CH, 0.5)); }
@@ -788,34 +791,27 @@
       WV.quad([rx0, yfr, zf - 0.4], [rx1, yfr, zf - 0.4], [rx1, yfr, zf + t], [rx0, yfr, zf + t], tone(CH2, 0.2));
       WV.quad([rx0, yb2, zb], [rx0, yfr, zf], [rx0, yfr, zf + t], [rx0, yb2, zb + t], CH2); WV.quad([rx1, yfr, zf], [rx1, yb2, zb], [rx1, yb2, zb + t], [rx1, yfr, zf + t], CH2);
       // 前の柱・カウンター(オークの天板+焼杉の腰板)
-      [x0 + 0.1, x1 - 0.1].forEach(function (px) { WV.beam([px, yfr + 0.12, zp], [px, yfr + 0.12, zf - 0.4], 0.06, 0.06, 6, CH, true); });
-      WV.box(cx, yF - 0.22, zc - 0.07, W - 0.5, 0.78, 0.07, 0, OAK);
-      WV.quad([x0 + 0.25, yF - 0.615, zp], [x1 - 0.25, yF - 0.615, zp], [x1 - 0.25, yF - 0.615, zc - 0.07], [x0 + 0.25, yF - 0.615, zc - 0.07], mulc(CH, 0.6));
-      for (var j3 = 0, nc = Math.round((W - 0.5) / 0.3); j3 < nc; j3++) { var ca = x0 + 0.25 + j3 * (W - 0.5) / nc + 0.012, cb = x0 + 0.25 + (j3 + 1) * (W - 0.5) / nc - 0.012; WV.quad([ca, yF - 0.62, zp], [cb, yF - 0.62, zp], [cb, yF - 0.62, zc - 0.07], [ca, yF - 0.62, zc - 0.07], tone(CH2, 0.5)); }
+      [x0 + 0.1, x1 - 0.1].forEach(function (px) { WV.beam([px, yfr + 0.12, hT(px, yfr + 0.12) - 0.1], [px, yfr + 0.12, zf - 0.4], 0.06, 0.06, 6, CH, true); });      // 柱は 砂から(前は 床の高さから 浮いていた)
+      // カウンター: 天板(前へ 少し はね出す)+ 下は 砂まで とじた 箱(よこや 斜めから見ても 透けない)+ 焼杉の腰板
+      WV.box(cx, ycc, zc - 0.07, W - 0.5, 0.78, 0.07, 0, OAK);
+      WV.box(cx, yF - 0.16, zs0, W - 0.62, 0.36, zc - 0.07 - zs0, 0, mulc(CH, 0.6));
+      for (var j3 = 0, nc = Math.round((W - 0.62) / 0.3); j3 < nc; j3++) { var ca = x0 + 0.31 + j3 * (W - 0.62) / nc + 0.012, cb = x0 + 0.31 + (j3 + 1) * (W - 0.62) / nc - 0.012; WV.quad([ca, yF - 0.345, zs0], [cb, yF - 0.345, zs0], [cb, yF - 0.345, zc - 0.07], [ca, yF - 0.345, zc - 0.07], tone(CH2, 0.5)); }
+      chalk(x1 - 0.95, yF - 0.36, sF + 0.12, 0.62, 0.42, 3);                                                          // 腰板に かけた おしながき(字は 読めない線)
+      // 通れない: カウンターの前 0.6m まで(カメラが カウンターの中に 入って 透けないように)・店の中には 入れない
+      addRect(cx, (yF - 1.0 + yB + 0.4) / 2, W / 2 + 0.35, (yB + 0.4 - (yF - 1.0)) / 2, 0, 0);
       // うしろの たな・あかり
       WV.box(cx, yB - 0.45, zp + 1.32, W - 0.7, 0.32, 0.05, 0, OAK); WV.box(cx, yB - 0.45, zp + 1.82, W - 0.7, 0.32, 0.05, 0, OAK);
-      [-1.5, 1.5].forEach(function (o) { WV.beam([cx + o, yF + 0.5, zf - 0.4], [cx + o, yF + 0.5, zf - 0.8], 0.012, 0.012, 4, CH); GV.sphere(cx + o, yF + 0.5, zf - 0.9, 0.13, 8, 6, [1, 0.8, 0.5]); bulb(LY.venue, cx + o, yF + 0.5, zf - 0.9, [1, 0.72, 0.4], 0.8, 0, 0); });
+      [-1.5, 1.5].forEach(function (o) { WV.beam([cx + o, yF + 0.5, zf - 0.4], [cx + o, yF + 0.5, zf - 0.52], 0.012, 0.012, 4, CH); GV.sphere(cx + o, yF + 0.5, zf - 0.62, 0.13, 8, 6, [1, 0.8, 0.5]); bulb(LY.venue, cx + o, yF + 0.5, zf - 0.62, [1, 0.72, 0.4], 0.8, 0, 0); });     // 店の人の 顔に かからない 高さ
       bulb(LY.venue, cx, yF + 1.4, zp + 1.5, [1, 0.72, 0.42], 1.6, 3, 0);
       // 看板(ひさしの板に)
       addSign('stall' + k, [cx - 1.0, yfr - 0.012, zf - 0.37], [cx + 1.0, yfr - 0.012, zf - 0.37], 0.46, [0, -1, 0]);
       // ストリングライト(ひさしの ふちに ゆるく)
       strand(LY.venue, catenary([rx0, yfr - 0.05, zf - 0.45], [rx1, yfr - 0.05, zf - 0.45], 0.2, 8), 0.34, function (d, n) { return n % 5 === 0 ? C0.white : C0.gold; }, 0.11, 1, k * 2);
-      // テラス(流木色の板・低い)+風よけの ガラス
-      var tY0 = yF - 2.65, tY1 = yF - 0.5, tw = W + 1.1, tx0 = cx - tw / 2, tx1 = cx + tw / 2;
-      WV.box(cx, (tY0 + tY1) / 2, zmin - 0.2, tw, tY1 - tY0, zT - zmin + 0.2, 0, mixc(DW, [0.42, 0.3, 0.2], 0.6));
-      for (var j4 = 1; j4 < 7; j4++) { var py = tY0 + j4 * (tY1 - tY0) / 7; WV.quad([tx0, py, zT + 0.003], [tx1, py, zT + 0.003], [tx1, py + 0.014, zT + 0.003], [tx0, py + 0.014, zT + 0.003], [0.35, 0.29, 0.23], null, [0, 0, 1]); }
-      [tx0 + 0.04, tx1 - 0.04].forEach(function (gx) {
-        SV.quad([gx, tY0 + 0.08, zT + 0.12], [gx, tY1 - 0.1, zT + 0.12], [gx, tY1 - 0.1, zT + 1.2], [gx, tY0 + 0.08, zT + 1.2], GLS);
-        [tY0 + 0.08, tY1 - 0.1].forEach(function (gy) { WV.beam([gx, gy, zT], [gx, gy, zT + 1.25], 0.025, 0.025, 5, STEEL, true); });
-        WV.beam([gx, tY0 + 0.08, zT + 1.22], [gx, tY1 - 0.1, zT + 1.22], 0.018, 0.018, 5, STEEL, true);
-        addRect(gx, (tY0 + tY1) / 2, 0.06, (tY1 - tY0) / 2, 0, 0.05);
-      });
-      // ハイスツール3つ+ブランケット
-      [-1.55, 0, 1.55].forEach(function (o, i) { var sx = cx + o, sy = yF - 1.22; stool(sx, sy, zT, 0.76, 0.21, tone(OAK, 0.2), CH); if (i !== 1) blanket(sx, sy, zT + 0.83, 0.25, WOOL[(k + i * 2) % WOOL.length]); addBlock(sx, sy, 0.26); });
-      // おしながきの 黒板(A型・ふつうの 看板は 立てかけ)
-      chalk(tx1 - 0.55, tY0 + 0.05, zT + 0.12, 0.62, 0.78, 4);
+      // 2026-12-19: 前の テラス(低い台)・風よけの ガラス・ハイスツールは なくした(ここで 食べる店ではない。お客さんは 砂浜に立って カウンターで買う。
+      //   台に のぼると すぐ カウンターで 近すぎ・カメラが カウンターに めりこんで 透けていた)。たき火のテーブル・たるの台は 砂の上に そのまま
+      var tY0 = yF - 2.65, tw = W + 1.1, tx0 = cx - tw / 2;
       // 店ごとの 商品・道具(食べ物は 台・たな・ケースの上だけ)
-      var cy2 = yF - 0.2, brd = [0.80, 0.55, 0.28], q;
+      var cy2 = ycc + 0.02, brd = [0.80, 0.55, 0.28], q;
       if (kind === 'pan') {
         SV.quad([cx - 2.2, cy2 - 0.34, zc], [cx - 0.6, cy2 - 0.34, zc], [cx - 0.6, cy2 - 0.34, zc + 0.62], [cx - 2.2, cy2 - 0.34, zc + 0.62], GLS);      // ガラスの ショーケース
         SV.quad([cx - 2.2, cy2 + 0.3, zc], [cx - 0.6, cy2 + 0.3, zc], [cx - 0.6, cy2 + 0.3, zc + 0.62], [cx - 2.2, cy2 + 0.3, zc + 0.62], GLS); SV.quad([cx - 2.2, cy2 - 0.34, zc + 0.62], [cx - 0.6, cy2 - 0.34, zc + 0.62], [cx - 0.6, cy2 + 0.3, zc + 0.62], [cx - 2.2, cy2 + 0.3, zc + 0.62], GLS);
@@ -834,13 +830,13 @@
         for (q = 0; q < 7; q++) loaf(cx - 1.55 + q * 0.5, yB - 0.43, zp + 1.375, 1.05, q);                                  // うしろの棚: 丸パン7つ
         for (q = 0; q < 3; q++) for (var q4 = 0; q4 < 3; q4++) baguette([cx - 1.45 + q * 0.95, yB - 0.54 + q4 * 0.1, zp + 1.92], [cx - 0.95 + q * 0.95, yB - 0.54 + q4 * 0.1, zp + 1.93], 0.043);
       } else if (kind === 'sakana') {
-        WV.box(cx - 0.9, cy2, zc, 2.7, 0.72, 0.2, 0, STEEL);                                                                    // 氷のショーケース: 手前へ かたむけた 氷の台(うしろが高い・ふつうの目の高さから 魚が見える)
-        var iz0 = zc + 0.2, iz1 = zc + 0.52, iy0 = cy2 - 0.34, iy1 = cy2 + 0.34, isl = (iz1 - iz0) / (iy1 - iy0);
+        WV.box(cx - 0.9, cy2, zc, 2.7, 0.72, 0.08, 0, STEEL);                                                                   // 氷のショーケース: 手前へ かたむけた 氷の台(うしろが高い・ふつうの目の高さから 魚が見える。2026-12-19 カウンターを 下げたので 台も 低く=店の人が かくれない)
+        var iz0 = zc + 0.08, iz1 = zc + 0.3, iy0 = cy2 - 0.34, iy1 = cy2 + 0.34, isl = (iz1 - iz0) / (iy1 - iy0);
         function iz(y) { return iz0 + (y - iy0) * isl; }
         CV.quad([cx - 2.2, iy0, iz0], [cx + 0.4, iy0, iz0], [cx + 0.4, iy1, iz1], [cx - 2.2, iy1, iz1], ICE, null, [0, -0.3, 0.95]);
-        WV.quad([cx - 2.22, iy1 + 0.02, zc + 0.2], [cx + 0.42, iy1 + 0.02, zc + 0.2], [cx + 0.42, iy1 + 0.02, iz1 + 0.02], [cx - 2.22, iy1 + 0.02, iz1 + 0.02], STEEL);                // うしろの 板
+        WV.quad([cx - 2.22, iy1 + 0.02, zc + 0.08], [cx + 0.42, iy1 + 0.02, zc + 0.08], [cx + 0.42, iy1 + 0.02, iz1 + 0.02], [cx - 2.22, iy1 + 0.02, iz1 + 0.02], STEEL);                // うしろの 板
         [cx - 2.22, cx + 0.42].forEach(function (sx3, sd2) { WV.quad([sx3, iy0, iz0], [sx3, iy1 + 0.02, iz0], [sx3, iy1 + 0.02, iz1 + 0.02], [sx3, iy0, iz0 + 0.001], mulc(STEEL, 0.85)); });
-        WV.box(cx - 0.9, iy0 - 0.01, zc + 0.2, 2.64, 0.03, 0.04, 0, mulc(STEEL, 1.1));
+        WV.box(cx - 0.9, iy0 - 0.01, zc + 0.08, 2.64, 0.03, 0.04, 0, mulc(STEEL, 1.1));
         for (q = 0; q < 16; q++) { var icy = cy2 + (r() - 0.5) * 0.56; WV.box(cx - 2.12 + q * 0.16 + (r() - 0.5) * 0.05, icy, iz(icy) - 0.01, 0.12 + r() * 0.08, 0.11 + r() * 0.07, 0.07 + r() * 0.05, r() * 2, mixc(ICE, [1, 1, 1], r() * 0.5)); }
         var SIL = [0.7, 0.76, 0.82], SIB = [0.22, 0.3, 0.4], RED = [0.9, 0.34, 0.32], RED2 = [0.72, 0.2, 0.2], WHT = [0.92, 0.92, 0.9];
         for (q = 0; q < 3; q++) fish(cx - 1.35 + q * 0.86, cy2 - 0.15, iz(cy2 - 0.15) - 0.005, -0.05 + (q % 2) * 0.1, 0.78, tone(SIL, 0.12), SIB, WHT);              // 氷の上: 青背の魚3びき(手前の列・2割 大きく)
@@ -874,7 +870,7 @@
         for (q = 0; q < 9; q++) WV.beam([cx - 1.6 + q * 0.4, yB - 0.4, zp + 1.37], [cx - 1.6 + q * 0.4, yB - 0.4, zp + 1.67], 0.04, 0.04, 6, q % 3 === 0 ? [0.28, 0.1, 0.1] : [0.12, 0.28, 0.16], true);
         chalk(cx, yB - 0.075, zp + 2.0, 1.5, 0.8, 5);
         strand(LY.venue, catenary([x0 + 0.2, yfr - 0.04, zf - 0.55], [x1 - 0.2, yfr - 0.04, zf - 0.55], 0.12, 6), 0.4, function () { return [1.0, 0.6, 0.18]; }, 0.1, 0, 2);
-        var bx0 = tx0 + 0.65, by0 = tY0 + 0.8; WV.beam([bx0, by0, zT], [bx0, by0, zT + 1.0], 0.32, 0.32, 12, OAK, true); WV.beam([bx0, by0, zT + 0.3], [bx0, by0, zT + 0.33], 0.335, 0.335, 12, CH); WV.beam([bx0, by0, zT + 0.7], [bx0, by0, zT + 0.73], 0.335, 0.335, 12, CH);
+        var bx0 = tx0 + 0.65, by0 = tY0 + 0.8, zT = hT(bx0, by0) - 0.03; WV.beam([bx0, by0, zT - 0.08], [bx0, by0, zT + 1.0], 0.32, 0.32, 12, OAK, true); WV.beam([bx0, by0, zT + 0.3], [bx0, by0, zT + 0.33], 0.335, 0.335, 12, CH); WV.beam([bx0, by0, zT + 0.7], [bx0, by0, zT + 0.73], 0.335, 0.335, 12, CH);
         for (q = 0; q < 2; q++) WV.beam([bx0 - 0.1 + q * 0.2, by0, zT + 1.0], [bx0 - 0.1 + q * 0.2, by0, zT + 1.09], 0.05, 0.05, 8, q ? [0.92, 0.9, 0.85] : [0.74, 0.42, 0.3], true);
         addBlock(bx0, by0, 0.36);
       } else if (kind === 'sumoa') {
@@ -882,9 +878,9 @@
         for (q = 0; q < 4; q++) WV.box(cx - 0.4 + (q % 2) * 0.05, cy2, zc + q * 0.05, 0.3, 0.2, 0.05, 0.1 * q, [0.28, 0.16, 0.1]);
         for (q = 0; q < 3; q++) WV.box(cx + 0.5 + q * 0.04, cy2 + 0.02, zc + q * 0.04, 0.32, 0.3, 0.04, 0.2 * q, [0.8, 0.6, 0.34]);
         WV.box(cx + 1.5, cy2, zc, 0.5, 0.4, 0.34, 0, CH2); GV.quad([cx + 1.3, cy2 - 0.15, zc + 0.35], [cx + 1.7, cy2 - 0.15, zc + 0.35], [cx + 1.7, cy2 + 0.15, zc + 0.35], [cx + 1.3, cy2 + 0.15, zc + 0.35], [1.0, 0.4, 0.12], null, [0, 0, 1]);
-        var fx2 = tx0 + 0.75, fy2 = tY0 + 0.95;                                                                                  // 焚き火のテーブル(低い・まわりに 低い いす)
-        WV.box(fx2, fy2, zT, 0.95, 0.95, 0.42, 0, CH2); GV.quad([fx2 - 0.32, fy2 - 0.32, zT + 0.43], [fx2 + 0.32, fy2 - 0.32, zT + 0.43], [fx2 + 0.32, fy2 + 0.32, zT + 0.43], [fx2 - 0.32, fy2 + 0.32, zT + 0.43], [1.0, 0.4, 0.12], null, [0, 0, 1]); fire(fx2, fy2, zT + 0.4, false); addBlock(fx2, fy2, 0.6); FLAMEP.push({ x: fx2, y: fy2, z: zT + 0.44, s: 0.5, gr: 1.5, gz: zT + 0.015, ember: 0.27, seed: 7.7 });
-        for (q = 0; q < 4; q++) { var sa = q * Math.PI / 2 + 0.78, sx2 = fx2 + Math.cos(sa) * 0.62, sy2 = fy2 + Math.sin(sa) * 0.62; WV.box(sx2, sy2, zT, 0.36, 0.36, 0.26, sa, tone(OAK, 0.3)); WV.beam([fx2 + Math.cos(sa) * 0.3, fy2 + Math.sin(sa) * 0.3, zT + 0.46], [fx2 + Math.cos(sa) * 0.72, fy2 + Math.sin(sa) * 0.72, zT + 0.56], 0.008, 0.008, 3, STEEL); GV.sphere(fx2 + Math.cos(sa) * 0.31, fy2 + Math.sin(sa) * 0.31, zT + 0.46, 0.04, 5, 3, [0.98, 0.95, 0.9]); blanket(sx2, sy2, zT + 0.27, 0.22, WOOL[(q + 1) % WOOL.length]); addBlock(sx2, sy2, 0.22); }
+        var fx2 = tx0 + 0.75, fy2 = tY0 + 0.95, zT = hT(fx2, fy2) + 0.1;   // hamabe_asobi.js の マシュマロの火も 同じ 計算(2026-12-19 砂の上)                                                                                // 焚き火のテーブル(低い・まわりに 低い いす)
+        WV.box(fx2, fy2, zT - 0.2, 0.95, 0.95, 0.62, 0, CH2); GV.quad([fx2 - 0.32, fy2 - 0.32, zT + 0.43], [fx2 + 0.32, fy2 - 0.32, zT + 0.43], [fx2 + 0.32, fy2 + 0.32, zT + 0.43], [fx2 - 0.32, fy2 + 0.32, zT + 0.43], [1.0, 0.4, 0.12], null, [0, 0, 1]); fire(fx2, fy2, zT + 0.4, false); addBlock(fx2, fy2, 0.6); FLAMEP.push({ x: fx2, y: fy2, z: zT + 0.44, s: 0.5, gr: 1.5, gz: zT + 0.015, ember: 0.27, seed: 7.7 });
+        for (q = 0; q < 4; q++) { var sa = q * Math.PI / 2 + 0.78, sx2 = fx2 + Math.cos(sa) * 0.62, sy2 = fy2 + Math.sin(sa) * 0.62; WV.box(sx2, sy2, zT - 0.2, 0.36, 0.36, 0.46, sa, tone(OAK, 0.3)); WV.beam([fx2 + Math.cos(sa) * 0.3, fy2 + Math.sin(sa) * 0.3, zT + 0.46], [fx2 + Math.cos(sa) * 0.72, fy2 + Math.sin(sa) * 0.72, zT + 0.56], 0.008, 0.008, 3, STEEL); GV.sphere(fx2 + Math.cos(sa) * 0.31, fy2 + Math.sin(sa) * 0.31, zT + 0.46, 0.04, 5, 3, [0.98, 0.95, 0.9]); blanket(sx2, sy2, zT + 0.27, 0.22, WOOL[(q + 1) % WOOL.length]); addBlock(sx2, sy2, 0.22); }
       } else if (kind === 'churros') {
         for (q = 0; q < 3; q++) { var ax = cx - 1.7 + q * 0.38; WV.beam([ax, cy2, zc], [ax, cy2, zc + 0.3], 0.04, 0.12, 8, [0.96, 0.92, 0.82], false); for (var q2 = 0; q2 < 4; q2++) WV.beam([ax, cy2, zc + 0.28], [ax + (q2 - 1.5) * 0.05, cy2 + (q2 % 2 - 0.5) * 0.06, zc + 0.52 + (q2 % 2) * 0.03], 0.02, 0.02, 5, tone([0.88, 0.6, 0.24], 0.2), true); }
         WV.beam([cx - 0.3, cy2, zc], [cx - 0.3, cy2, zc + 0.14], 0.17, 0.15, 12, [0.3, 0.17, 0.1], true); bulb(LY.venue, cx - 0.3, cy2, zc + 0.1, [1.0, 0.6, 0.3], 0.4, 0, 0);
@@ -892,14 +888,18 @@
         WV.beam([cx + 1.7, cy2, zc], [cx + 1.7, cy2, zc + 0.16], 0.05, 0.05, 8, [0.96, 0.96, 0.96], true);
         for (q = 0; q < 6; q++) WV.box(x0 + 0.5 + q * 0.62, yB - 0.4, zp + 1.35, 0.4, 0.2, 0.18, 0, tone([[0.95, 0.85, 0.7], [0.88, 0.6, 0.5], [0.6, 0.45, 0.35]][q % 3], 0.1));
       }
-      (sh['店の人'] || []).forEach(function (m) { STALLCREW.push({ look: m['見た目'], x: cx + (m['x'] || 0), y: yF + (m['y'] || 1.3), z: zp, face: 0, size: m['大きさ'] || 1 }); });
-      if (k < shops.length - 1 && sh['ストーブ'] !== false) heater(cx + Z['間'] / 2, yF - 1.5, zT);
+      (sh['店の人'] || []).forEach(function (m) {
+        var fx3 = cx + (m['x'] || 0), fy3 = yF + (m['y'] || 1.3), fz3 = m['踏み台'] || 0;          // 踏み台: 背の ひくい子は 木の台に のる(お腹から上が 見えるように)
+        if (fz3) WV.box(fx3, fy3, zp, 0.5, 0.42, fz3, 0, tone(OAK, 0.2));
+        STALLCREW.push({ look: m['見た目'], x: fx3, y: fy3, z: zp + fz3, face: 0, size: m['大きさ'] || 1 });
+      });
+      if (k < shops.length - 1 && sh['ストーブ'] !== false) heater(cx + Z['間'] / 2, yF - 1.5, hT(cx + Z['間'] / 2, yF - 1.5) - 0.02);
       // ---- 昼だけの飾り(店の前): 木の黒板の看板(字は線・絵は 線)・植木(ひいらぎ・糸杉)・ブランケットのかご。1つの形(DD)に まとめて 夜は 消す
       (function () {
-        var DV = linB(G.vd), dy0 = yF - 3.5, i2;
+        var DV = linB(G.vd), dy0 = yF - 3.2, i2;
         function lineQ(xa, xb, y, z, th, col) { DV.quad([xa, y, z], [xb, y, z], [xb, y, z + th], [xa, y, z + th], col); }
         // 木のA型黒板: 2枚の板が 上でとじる・前の面に 白墨の線(題の線・品書きの線・店のしるしの絵)
-        var sx0 = cx - 1.35, bw = 0.82, bh = 1.12, tilt = 0.3, zb0 = zT, yb0 = dy0, ang = 0.05;
+        var sx0 = cx - 1.35, bw = 0.82, bh = 1.12, tilt = 0.3, zb0 = hT(cx, dy0) - 0.03, yb0 = dy0, ang = 0.05;     // 砂の上に(前は テラスの高さで 浮いていた)
         function Pb(u, v, off) { return [sx0 + u, yb0 - tilt * (1 - v / bh) - off, zb0 + v]; }
         DV.quad(Pb(-bw / 2 - 0.05, -0.0, 0), Pb(bw / 2 + 0.05, 0, 0), Pb(bw / 2 + 0.05, bh + 0.06, 0), Pb(-bw / 2 - 0.05, bh + 0.06, 0), tone(OAK, 0.1));
         DV.quad(Pb(-bw / 2, 0.06, 0.012), Pb(bw / 2, 0.06, 0.012), Pb(bw / 2, bh - 0.02, 0.012), Pb(-bw / 2, bh - 0.02, 0.012), [0.075, 0.09, 0.085]);
@@ -932,7 +932,6 @@
         for (i2 = 0; i2 < 3; i2++) { var wc2 = WOOL[(k + i2 * 2) % WOOL.length], wa = i2 * 2.1 + 0.4, wx = bx3 + Math.cos(wa) * 0.12, wy = by3 + Math.sin(wa) * 0.12; DV.beam([wx, wy, zb0 + 0.38], [wx + Math.cos(wa) * 0.05, wy + Math.sin(wa) * 0.05, zb0 + 0.86 + i2 * 0.05], 0.1, 0.1, 9, wc2, true); DV.beam([wx, wy, zb0 + 0.72 + i2 * 0.04], [wx + Math.cos(wa) * 0.05, wy + Math.sin(wa) * 0.05, zb0 + 0.76 + i2 * 0.04], 0.103, 0.103, 9, mulc(wc2, 0.6), false); }
         addBlock(bx3, by3, 0.36);
       })();
-      addRect(cx, yc, W / 2 + 0.05, D / 2 + 0.05, 0, 0.05);
     }
     S.parts.stalls = shops.length;
   }
@@ -1507,6 +1506,7 @@
   }
   function fwTime() { return FW.pin !== null ? FW.pin : (FW.loaded ? (Date.now() - FW.loaded.start) / 1000 : -99); }
   // ---- 音(「音をつける」を おしたあとだけ) ----
+  function otoShare(on) { try { localStorage.setItem('obraOto', on ? '1' : '0'); } catch (e) {} try { window.dispatchEvent(new CustomEvent('obra-oto', { detail: { on: on } })); } catch (e) {} }   // 2026-12-19 島じゅうの「音あり/なし」(記念撮影の掛け声も これに したがう)
   function fwAudioOn() {
     if (!FW.ctx) { var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false; FW.ctx = new AC(); var n = FW.ctx.sampleRate * 1.2, buf = FW.ctx.createBuffer(1, n, FW.ctx.sampleRate), d = buf.getChannelData(0); for (var i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; FW.noise = buf; }
     try { FW.ctx.resume(); } catch (e) { }
@@ -1551,7 +1551,7 @@
     function mk(id, txt) { var b = document.createElement('button'); b.type = 'button'; b.id = id; b.textContent = txt; b.setAttribute('style', 'font:inherit;color:#fff1da;background:rgba(255,207,112,.18);border:1px solid rgba(255,207,112,.5);border-radius:10px;padding:4px 9px;min-height:30px;cursor:pointer'); row.appendChild(b); return b; }
     var bt = mk('hfwTest', '🎆 ためし打ち'), bs = mk('hfwSnd', '🔇 音をつける'), bn = mk('hfwNight', '🌙 夜にして見る');
     bt.addEventListener('click', function () { fwStartTest(); });
-    bs.addEventListener('click', function () { if (!FW.sound) { if (fwAudioOn()) { FW.sound = true; bs.textContent = '🔊 音を消す'; } } else { FW.sound = false; bs.textContent = '🔇 音をつける'; } });
+    bs.addEventListener('click', function () { if (!FW.sound) { if (fwAudioOn()) { FW.sound = true; bs.textContent = '🔊 音を消す'; } } else { FW.sound = false; bs.textContent = '🔇 音をつける'; } otoShare(FW.sound); });
     bn.addEventListener('click', function () { if (window.__obra && __obra.setTime) __obra.setTime('night'); });
     document.body.appendChild(el); FW.panel = el;
   }

@@ -111,8 +111,7 @@
       var cx = Z['x'][0] + Z['間'] * k, yF = Z['y'][0], yB = Z['y'][1], yc = (yF + yB) / 2;
       STALLS.push({ k: k, cx: cx, name: sh['名'], bg: sh['看板の地'], fg: sh['看板の字'], mark: (CF['スタンプ']['しるし'] || [])[k] || '★', dwell: 0 });
       if (sh['種類'] === 'sumoa') {                 // hamabe.js の buildStalls と 同じ 計算(焚き火のテーブル)
-        var zmax = Math.max(A.hT(cx - 3, yF - 3), A.hT(cx + 3, yF - 3), A.hT(cx - 3, yB), A.hT(cx + 3, yB), A.hT(cx, yc)), zT = zmax + 0.1, tw = Z['幅'] + 1.1;
-        var fx = cx - tw / 2 + 0.75, fy = yF - 2.65 + 0.95;
+        var tw = Z['幅'] + 1.1, fx = cx - tw / 2 + 0.75, fy = yF - 2.65 + 0.95, zT = A.hT(fx, fy) + 0.1;     // 2026-12-19 テラスを なくし 火のテーブルは 砂の上(hamabe.js と 同じ)
         FIRES.push({ x: fx, y: fy, z: zT + 0.4, zm: zT + 0.4 + 0.5, off: 0.12, r: M['近づく'][1], name: "S'MORES の火" });
       }
     });
