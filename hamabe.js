@@ -706,6 +706,7 @@
   function buildStalls(G) {
     var Z = CFG['会場']['屋台'], shops = Z['店'], W = Z['幅'], dy = Z['y'], D = dy[1] - dy[0], yc = (dy[0] + dy[1]) / 2, plat = Z['台の高さ'];
     var r = mulberry(8821), WV = linB(G.vw), CV = linB(G.vc), GV = linB(G.vg), SV = linB(G.vs);                  // 屋台ごとのゆらぎは 専用の乱数(ほかの 光や木に 影響させない)
+    var T = (window.OBRA_TABEMONO && G.fd) ? window.OBRA_TABEMONO(G.fd, lin, G.vs) : null;            // 2026-12-20 食べ物は tabemono.js(なければ 前の 簡単な形)
     var CH = [0.26, 0.22, 0.2], CH2 = [0.34, 0.29, 0.26], DW = [0.80, 0.74, 0.64], OAK = [0.68, 0.49, 0.31], STEEL = [0.55, 0.58, 0.62], COP = [0.72, 0.42, 0.25], ICE = [0.80, 0.92, 0.98], GLS = [0.8, 0.92, 0.97];
     var WOOL = [[0.66, 0.2, 0.17], [0.2, 0.36, 0.44], [0.84, 0.68, 0.42], [0.36, 0.42, 0.32], [0.9, 0.86, 0.78]];
     function tone(c, k) { var f = 1 + (r() - 0.5) * k; return [c[0] * f, c[1] * f, c[2] * f]; }
@@ -735,17 +736,17 @@
       bulb(LY.venue, x, y, z + 1.98, [1.0, 0.55, 0.2], 1.2, 0, 0); bulb(LY.venue, x, y, z + 0.5, [1.0, 0.5, 0.2], 1.4, 3, 0); addBlock(x, y, 0.32);
     }
     var CRUST = [0.78, 0.5, 0.24], GOLD = [0.88, 0.62, 0.27], CREAM = [0.96, 0.86, 0.66];
-    function loaf(x, y, z, sz, yaw) {                         // まるいパン(丸パン): ドーム+ 上に 切れこみ(白っぽい筋)+ ふちの色むら
+    function loaf(x, y, z, sz, yaw) { if (T) { T.boule(x, y, z, yaw || 0, sz * 0.95); return; }                        // まるいパン(丸パン): ドーム+ 上に 切れこみ(白っぽい筋)+ ふちの色むら
       var c = tone(CRUST, 0.3); GV.sphere(x, y, z + 0.05 * sz, 0.13 * sz, 8, 5, c);
       GV.box(x, y, z + 0.168 * sz, 0.17 * sz, 0.022 * sz, 0.012, yaw || 0, CREAM); GV.box(x, y, z + 0.17 * sz, 0.022 * sz, 0.15 * sz, 0.012, yaw || 0, CREAM);
     }
-    function croissant(x, y, z, yaw, sz) {                    // 三日月のクロワッサン: 弓なりに 9つの ふくらみ(まん中が太く 両はしが細く・先は 内がわへ)・交互に 色を変えて 層のすじ
+    function croissant(x, y, z, yaw, sz) { if (T) { T.croissant(x, y, z, yaw, sz * 0.95); return; }                    // 三日月のクロワッサン: 弓なりに 9つの ふくらみ(まん中が太く 両はしが細く・先は 内がわへ)・交互に 色を変えて 層のすじ
       var N = 9, R = 0.13 * sz, cs = Math.cos(yaw), sn = Math.sin(yaw), pts = [], rd = [], q2, a;
       for (q2 = 0; q2 <= N; q2++) { a = (q2 / N - 0.5) * 2.7; var u = R * Math.sin(a), v = R * (1 - Math.cos(a)); pts.push([x + cs * u - sn * v, y + sn * u + cs * v, z + (0.016 + 0.052 * Math.pow(Math.cos(a * 1.1), 0.7)) * sz]); rd.push((0.014 + 0.05 * Math.pow(Math.max(0, Math.cos(a * 1.12)), 0.8)) * sz); }
       for (q2 = 0; q2 < N; q2++) GV.beam(pts[q2], pts[q2 + 1], rd[q2], rd[q2 + 1], 7, mulc(tone(GOLD, 0.1), q2 % 2 ? 0.8 : 1.0), true);
       GV.beam([pts[4][0], pts[4][1], pts[4][2] + rd[4] * 0.9], [pts[5][0], pts[5][1], pts[5][2] + rd[5] * 0.9], rd[4] * 0.5, rd[5] * 0.5, 5, [0.97, 0.86, 0.58], true);
     }
-    function baguette(a, b, rad) { var c = tone([0.84, 0.6, 0.3], 0.2); GV.beam(a, b, rad, rad, 7, c, true); for (var q3 = 1; q3 < 4; q3++) { var u = q3 / 4.5 + 0.08; GV.box(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u + rad * 0.85, rad * 0.5, rad * 1.5, 0.012, Math.atan2(b[1] - a[1], b[0] - a[0]) + 0.5, CREAM); } }
+    function baguette(a, b, rad) { if (T) { T.baguette(a, b, rad / 0.042); return; } var c = tone([0.84, 0.6, 0.3], 0.2); GV.beam(a, b, rad, rad, 7, c, true); for (var q3 = 1; q3 < 4; q3++) { var u = q3 / 4.5 + 0.08; GV.box(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u + rad * 0.85, rad * 0.5, rad * 1.5, 0.012, Math.atan2(b[1] - a[1], b[0] - a[0]) + 0.5, CREAM); } }
     function fish(x, y, z, yaw, len, col, back, belly) {      // 魚1ぴき(頭が 向きの先): 胴=ふくらんだ2本の棒・背の色・おなか・目・ひれ・尾びれ
       var cs = Math.cos(yaw), sn = Math.sin(yaw), L2 = len, hz = 0.085 * L2;
       function P(u, v, w) { return [x + cs * u - sn * v, y + sn * u + cs * v, z + hz + w]; }
@@ -823,69 +824,148 @@
         for (q = 0; q < 4; q++) loaf(cx - 1.95 + q * 0.37, cy2 + 0.12, zc + 0.325, 0.8, q * 0.7);                        // 上の段: 小さい丸パン4つ+ クロワッサン3つ
         for (q = 0; q < 3; q++) croissant(cx - 1.9 + q * 0.42, cy2 - 0.1, zc + 0.325, -0.3 + q * 0.4, 1.1);
         tray(cx + 0.35, cy2 + 0.02, zc, 0.95, 0.5);                                                                     // 台の上の トレー: ロールパン(2列)+ まるパン
-        for (q = 0; q < 6; q++) GV.sphere(cx + 0.08 + (q % 3) * 0.27, cy2 - 0.1 + Math.floor(q / 3) * 0.24, zc + 0.065, 0.095, 7, 5, tone(CRUST, 0.3));
+        for (q = 0; q < 6; q++) { if (T) T.cinnamonRoll(cx + 0.08 + (q % 3) * 0.27, cy2 - 0.1 + Math.floor(q / 3) * 0.24, zc + 0.025, q, 1.05); else GV.sphere(cx + 0.08 + (q % 3) * 0.27, cy2 - 0.1 + Math.floor(q / 3) * 0.24, zc + 0.065, 0.095, 7, 5, tone(CRUST, 0.3)); }
+        if (T) { T.paperBag(cx + 2.05, cy2 + 0.12, zc, 0.1, 0.2, 0.12, 0.3, [0.78, 0.62, 0.42]); T.paperBag(cx + 1.82, cy2 + 0.16, zc, -0.15, 0.18, 0.11, 0.26, [0.92, 0.88, 0.8]); T.baguette([cx + 2.02, cy2 + 0.1, zc + 0.15], [cx + 2.08, cy2 + 0.14, zc + 0.55], 0.9); }
         WV.beam([cx + 1.3, cy2, zc], [cx + 1.3, cy2, zc + 0.5], 0.3, 0.34, 12, [0.62, 0.45, 0.25], true);                    // かご(ひもの あみ目)
         for (q = 0; q < 4; q++) WV.beam([cx + 1.3, cy2, zc + 0.08 + q * 0.12], [cx + 1.3, cy2, zc + 0.1 + q * 0.12], 0.322 + q * 0.007, 0.322 + q * 0.007, 12, [0.42, 0.29, 0.15], false);
         for (q = 0; q < 7; q++) { var ba = q * 0.9; baguette([cx + 1.3 + Math.cos(ba) * 0.1, cy2 + Math.sin(ba) * 0.1, zc + 0.4], [cx + 1.3 + Math.cos(ba) * 0.2, cy2 + Math.sin(ba) * 0.2, zc + 1.15 + (q % 3) * 0.07], 0.05); }
         for (q = 0; q < 7; q++) loaf(cx - 1.55 + q * 0.5, yB - 0.43, zp + 1.375, 1.05, q);                                  // うしろの棚: 丸パン7つ
         for (q = 0; q < 3; q++) for (var q4 = 0; q4 < 3; q4++) baguette([cx - 1.45 + q * 0.95, yB - 0.54 + q4 * 0.1, zp + 1.92], [cx - 0.95 + q * 0.95, yB - 0.54 + q4 * 0.1, zp + 1.93], 0.043);
       } else if (kind === 'sakana') {
-        WV.box(cx - 0.9, cy2, zc, 2.7, 0.72, 0.08, 0, STEEL);                                                                   // 氷のショーケース: 手前へ かたむけた 氷の台(うしろが高い・ふつうの目の高さから 魚が見える。2026-12-19 カウンターを 下げたので 台も 低く=店の人が かくれない)
-        var iz0 = zc + 0.08, iz1 = zc + 0.3, iy0 = cy2 - 0.34, iy1 = cy2 + 0.34, isl = (iz1 - iz0) / (iy1 - iy0);
-        function iz(y) { return iz0 + (y - iy0) * isl; }
-        CV.quad([cx - 2.2, iy0, iz0], [cx + 0.4, iy0, iz0], [cx + 0.4, iy1, iz1], [cx - 2.2, iy1, iz1], ICE, null, [0, -0.3, 0.95]);
-        WV.quad([cx - 2.22, iy1 + 0.02, zc + 0.08], [cx + 0.42, iy1 + 0.02, zc + 0.08], [cx + 0.42, iy1 + 0.02, iz1 + 0.02], [cx - 2.22, iy1 + 0.02, iz1 + 0.02], STEEL);                // うしろの 板
-        [cx - 2.22, cx + 0.42].forEach(function (sx3, sd2) { WV.quad([sx3, iy0, iz0], [sx3, iy1 + 0.02, iz0], [sx3, iy1 + 0.02, iz1 + 0.02], [sx3, iy0, iz0 + 0.001], mulc(STEEL, 0.85)); });
-        WV.box(cx - 0.9, iy0 - 0.01, zc + 0.08, 2.64, 0.03, 0.04, 0, mulc(STEEL, 1.1));
-        for (q = 0; q < 16; q++) { var icy = cy2 + (r() - 0.5) * 0.56; WV.box(cx - 2.12 + q * 0.16 + (r() - 0.5) * 0.05, icy, iz(icy) - 0.01, 0.12 + r() * 0.08, 0.11 + r() * 0.07, 0.07 + r() * 0.05, r() * 2, mixc(ICE, [1, 1, 1], r() * 0.5)); }
-        var SIL = [0.7, 0.76, 0.82], SIB = [0.22, 0.3, 0.4], RED = [0.9, 0.34, 0.32], RED2 = [0.72, 0.2, 0.2], WHT = [0.92, 0.92, 0.9];
-        for (q = 0; q < 3; q++) fish(cx - 1.35 + q * 0.86, cy2 - 0.15, iz(cy2 - 0.15) - 0.005, -0.05 + (q % 2) * 0.1, 0.78, tone(SIL, 0.12), SIB, WHT);              // 氷の上: 青背の魚3びき(手前の列・2割 大きく)
-        for (q = 0; q < 3; q++) fish(cx - 1.15 + q * 0.9, cy2 + 0.18, iz(cy2 + 0.18) - 0.005, 0.08 - (q % 2) * 0.1, 0.86, tone(RED, 0.1), RED2, [0.98, 0.8, 0.76]);   // うしろの列: 赤い鯛3びき
-        for (q = 0; q < 3; q++) GV.sphere(cx + 0.24 + q * 0.07, cy2 + 0.22, iz(cy2 + 0.22) + 0.03, 0.05, 6, 4, [0.76, 0.74, 0.7]);
-
-        for (q = 0; q < 4; q++) GV.sphere(cx - 2.12 + q * 0.07, cy2 - 0.3, iz(cy2 - 0.3) + 0.025, 0.032, 5, 4, [0.96, 0.84, 0.2]);                  // レモン
-        WV.box(cx + 1.0, cy2, zc, 0.82, 0.46, 0.04, 0, [0.88, 0.74, 0.55]);                                                          // まな板(魚と 包丁)
-        fish(cx + 1.34, cy2 - 0.02, zc + 0.04, 0.12, 0.86, tone(SIL, 0.1), SIB, WHT);
-        WV.box(cx + 0.95, cy2 - 0.14, zc + 0.04, 0.3, 0.02, 0.012, 0.2, STEEL); WV.box(cx + 0.75, cy2 - 0.16, zc + 0.04, 0.12, 0.03, 0.02, 0.2, [0.3, 0.2, 0.12]);
-        GV.sphere(cx + 0.82, cy2 + 0.12, zc + 0.08, 0.05, 6, 4, [0.96, 0.84, 0.2]); GV.sphere(cx + 0.9, cy2 + 0.15, zc + 0.08, 0.05, 6, 4, [0.96, 0.84, 0.2]);
-        GV.sphere(cx - 2.1, cy2 + 0.0, iz(cy2) + 0.06, 0.07, 6, 4, [0.86, 0.26, 0.2]); for (q = 0; q < 6; q++) WV.beam([cx - 2.1, cy2 + 0.0, iz(cy2) + 0.05], [cx - 2.1 + (q % 2 ? 1 : -1) * 0.12, cy2 + (q - 2.5) * 0.05, iz(cy2) + 0.01], 0.01, 0.01, 4, RED2);   // かに
-        WV.beam([cx - 2.2, yB - 0.12, zp + 2.28], [cx + 0.6, yB - 0.12, zp + 2.28], 0.015, 0.015, 4, STEEL);                          // 干物を つるす
-        for (q = 0; q < 6; q++) { var hx = cx - 2.0 + q * 0.5; WV.beam([hx, yB - 0.12, zp + 2.28], [hx, yB - 0.12, zp + 2.17], 0.004, 0.004, 3, STEEL); WV.box(hx, yB - 0.12, zp + 1.86, 0.15, 0.025, 0.32, 0, tone([0.78, 0.6, 0.4], 0.2)); GV.sphere(hx - 0.03, yB - 0.136, zp + 2.09, 0.012, 4, 3, [0.1, 0.08, 0.06]); }
+        // 2026-12-19 ノブさん「魚が並んでいるだけで 何のために置いてあるのか わからない。生の魚は置かなくていい。焼き魚・イカ焼きなど お祭りで食べられる 温かい物を」
+        //   → 浜焼きの屋台: カウンターに 炭の焼き台(赤い炭+あみ)。あみの上で イカ焼き・焼き魚の串・焼きホタテが 焼けている。右に「できたて」の舟皿。湯気
+        var YAKI = [0.62, 0.34, 0.15], YAKI2 = [0.45, 0.22, 0.09], KUSHI = [0.86, 0.74, 0.52], NET = [0.3, 0.3, 0.32];
+        WV.box(cx - 0.75, cy2, zc, 2.9, 0.64, 0.16, 0, mulc(CH, 0.8));                                                         // 焼き台(箱)
+        GV.quad([cx - 2.12, cy2 - 0.26, zc + 0.15], [cx + 0.62, cy2 - 0.26, zc + 0.15], [cx + 0.62, cy2 + 0.26, zc + 0.15], [cx - 2.12, cy2 + 0.26, zc + 0.15], [1.0, 0.34, 0.08], null, [0, 0, 1]);   // 赤い炭
+        for (q = 0; q < 14; q++) GV.sphere(cx - 2.0 + q * 0.19 + (r() - 0.5) * 0.06, cy2 + (r() - 0.5) * 0.36, zc + 0.155, 0.045 + r() * 0.02, 5, 3, r() < 0.5 ? [1.0, 0.45, 0.12] : [0.28, 0.2, 0.18]);
+        for (q = 0; q < 7; q++) WV.beam([cx - 2.14, cy2 - 0.27 + q * 0.09, zc + 0.2], [cx + 0.64, cy2 - 0.27 + q * 0.09, zc + 0.2], 0.006, 0.006, 3, NET);   // あみ
+        for (q = 0; q < 10; q++) WV.beam([cx - 2.1 + q * 0.3, cy2 - 0.29, zc + 0.205], [cx - 2.1 + q * 0.3, cy2 + 0.29, zc + 0.205], 0.006, 0.006, 3, NET);
+        function ika(x, y, z, yaw, sz) { if (T) { T.ikayaki(x, y, z, yaw, sz * 0.82); return; }                                                                     // イカ焼き(串に さした 丸ごとのイカ・たれの こげ色)
+          var cs = Math.cos(yaw), sn = Math.sin(yaw); function P(u, v, w) { return [x + cs * u - sn * v, y + sn * u + cs * v, z + w]; }
+          GV.beam(P(-0.05 * sz, 0, 0.05 * sz), P(0.22 * sz, 0, 0.045 * sz), 0.07 * sz, 0.035 * sz, 8, tone(YAKI, 0.15), true);            // 胴
+          CV.tri3(P(0.16 * sz, 0, 0.05 * sz), P(0.27 * sz, -0.09 * sz, 0.05 * sz), P(0.27 * sz, 0.09 * sz, 0.05 * sz), YAKI2);             // えんぺら
+          for (var a = 0; a < 6; a++) GV.beam(P(-0.06 * sz, (a - 2.5) * 0.022 * sz, 0.04 * sz), P(-0.2 * sz, (a - 2.5) * 0.04 * sz, 0.03 * sz), 0.014 * sz, 0.008 * sz, 4, YAKI2, true);   // あし
+          GV.beam(P(0.15 * sz, -0.02 * sz, 0.08 * sz), P(-0.02 * sz, 0.02 * sz, 0.085 * sz), 0.01 * sz, 0.01 * sz, 4, [0.3, 0.14, 0.06], false);     // こげ目
+          WV.beam(P(0.24 * sz, 0, 0.045 * sz), P(-0.36 * sz, 0, 0.04 * sz), 0.007, 0.007, 4, KUSHI);                                    // 串
+        }
+        function yakiZakana(x, y, z, yaw) { if (T) { T.yakizakana(x, y, z, yaw, 0.95); return; }                                                                                     // 焼き魚の串(塩焼き・こんがり)
+          fish(x, y, z, yaw, 0.62, [0.74, 0.56, 0.36], [0.42, 0.28, 0.15], [0.9, 0.78, 0.6]);
+          var cs = Math.cos(yaw), sn = Math.sin(yaw); WV.beam([x + cs * 0.1, y + sn * 0.1, z + 0.04], [x - cs * 0.66, y - sn * 0.66, z + 0.04], 0.007, 0.007, 4, KUSHI);
+        }
+        function hotate(x, y, z) { if (T) { T.hotate(x, y, z, r() * 6, 1.05); return; }                                                                                               // 焼きホタテ(殻ごと・バター しょうゆ)
+          WV.beam([x, y, z], [x, y, z + 0.03], 0.15, 0.165, 12, [0.82, 0.58, 0.42], true);
+          for (var a = 0; a < 6; a++) WV.box(x + Math.cos(a) * 0.08, y + Math.sin(a) * 0.08, z + 0.024, 0.09, 0.012, 0.006, a, [0.68, 0.44, 0.3]);
+          GV.sphere(x, y, z + 0.05, 0.075, 7, 4, [0.96, 0.86, 0.66]); GV.sphere(x + 0.04, y - 0.03, z + 0.1, 0.025, 5, 3, [1.0, 0.94, 0.7]);
+        }
+        var zn = zc + 0.21;
+        if (T) {          // 2026-12-20 炉端(ろばた)のように 串を 立てて 並べる(前から 見て ひと目で わかる): イカ焼き と 塩焼きの 魚を 交互に・炭の上へ 少し かたむけて。あみの 右には 焼きホタテ
+          for (q = 0; q < 7; q++) { var kx = cx - 1.95 + q * 0.29, kt = 0.2 + (r() - 0.5) * 0.08, kf = -Math.PI / 2 + (r() - 0.5) * 0.25; if (q % 2) T.sakanaStand(kx, cy2 - 0.25, zc + 0.12, kf, kt, 1.45); else T.ikaStand(kx, cy2 - 0.25, zc + 0.12, kf, kt, 1.15); }
+          for (q = 0; q < 4; q++) hotate(cx - 0.05 + (q % 2) * 0.33, cy2 - 0.13 + Math.floor(q / 2) * 0.28, zn);
+        } else {
+          for (q = 0; q < 3; q++) ika(cx - 1.9 + q * 0.42, cy2 + 0.06, zn + 0.02, Math.PI / 2 + (r() - 0.5) * 0.2, 1.3);
+          for (q = 0; q < 2; q++) yakiZakana(cx - 0.6 + q * 0.4, cy2 - 0.2, zn - 0.01, Math.PI / 2 + (r() - 0.5) * 0.15);
+          for (q = 0; q < 3; q++) hotate(cx + 0.05 + (q % 2) * 0.12, cy2 - 0.17 + q * 0.17, zn);
+        }
+        for (q = 0; q < 8; q++) bulb(LY.venue, cx - 2.0 + r() * 2.5, cy2 + (r() - 0.5) * 0.4, zc + 0.35, [0.9, 0.9, 0.95], 0.1, 7, 1.5 + r() * 2);    // 湯気
+        if (T) {                                                                                                                  // できたての 舟皿(経木)に 1つずつ
+          T.funazara(cx + 1.25, cy2 - 0.08, zc, 0.12, 0.95, 0.4);
+          T.ikayaki(cx + 0.82, cy2 - 0.12, zc + 0.006, 0.12, 1.0); T.yakizakana(cx + 1.15, cy2 + 0.02, zc + 0.006, 0.12 + Math.PI, 1.0); T.hotate(cx + 1.55, cy2 - 0.12, zc + 0.006, 0.4, 1.1);
+        } else {
+          WV.box(cx + 1.25, cy2, zc, 1.05, 0.56, 0.03, 0, [0.88, 0.74, 0.55]);
+          for (q = 0; q < 3; q++) { WV.box(cx + 0.9 + q * 0.33, cy2 - 0.02, zc + 0.03, 0.28, 0.44, 0.02, 0, [0.92, 0.84, 0.66]); }
+          ika(cx + 0.92, cy2 + 0.02, zc + 0.05, Math.PI / 2, 0.9); yakiZakana(cx + 1.25, cy2 + 0.15, zc + 0.04, -Math.PI / 2); hotate(cx + 1.58, cy2 - 0.02, zc + 0.05);
+        }
+        WV.beam([cx + 1.9, cy2 + 0.15, zc], [cx + 1.9, cy2 + 0.15, zc + 0.2], 0.035, 0.03, 8, [0.18, 0.08, 0.05], true); WV.beam([cx + 1.9, cy2 + 0.15, zc + 0.2], [cx + 1.9, cy2 + 0.15, zc + 0.24], 0.015, 0.015, 6, [0.9, 0.2, 0.15], true);   // しょうゆ さし
+        WV.beam([cx + 1.9, cy2 - 0.14, zc], [cx + 1.9, cy2 - 0.14, zc + 0.16], 0.05, 0.05, 8, [0.62, 0.72, 0.45], true); for (q = 0; q < 7; q++) WV.beam([cx + 1.88 + (q % 3) * 0.015, cy2 - 0.15 + Math.floor(q / 3) * 0.015, zc + 0.1], [cx + 1.86 + (q % 3) * 0.03, cy2 - 0.16 + Math.floor(q / 3) * 0.02, zc + 0.36], 0.004, 0.004, 3, KUSHI);   // 竹の串たて
         WV.box(cx + 1.65, yF + 0.9, zp, 0.95, 0.62, 0.88, 0, CH2);                                                              // 炭の焼き台
         GV.quad([cx + 1.2, yF + 0.62, zp + 0.89], [cx + 2.1, yF + 0.62, zp + 0.89], [cx + 2.1, yF + 1.18, zp + 0.89], [cx + 1.2, yF + 1.18, zp + 0.89], [1.0, 0.36, 0.1], null, [0, 0, 1]);
-        for (q = 0; q < 3; q++) { WV.beam([cx + 1.22, yF + 0.72 + q * 0.18, zp + 0.97], [cx + 2.08, yF + 0.72 + q * 0.18, zp + 0.97], 0.012, 0.012, 4, STEEL); WV.beam([cx + 1.4 + q * 0.28, yF + 0.64, zp + 0.99], [cx + 1.45 + q * 0.28, yF + 1.14, zp + 0.99], 0.04, 0.025, 6, [0.78, 0.8, 0.84], true); }
+        for (q = 0; q < 3; q++) { WV.beam([cx + 1.22, yF + 0.72 + q * 0.18, zp + 0.97], [cx + 2.08, yF + 0.72 + q * 0.18, zp + 0.97], 0.012, 0.012, 4, STEEL); if (T) T.yakizakana(cx + 1.4 + q * 0.28, yF + 0.7, zp + 0.975, -Math.PI / 2 + (q - 1) * 0.08, 0.9); else WV.beam([cx + 1.4 + q * 0.28, yF + 0.64, zp + 0.99], [cx + 1.45 + q * 0.28, yF + 1.14, zp + 0.99], 0.04, 0.025, 6, [0.78, 0.8, 0.84], true); }
         fire(cx + 1.65, yF + 0.9, zp + 0.8, false);
         WV.beam([cx + 1.65, yF + 1.35, zp + 1.7], [cx + 1.65, yB - 0.1, zb + 0.3], 0.09, 0.09, 8, STEEL, true); WV.box(cx + 1.65, yF + 1.0, zp + 1.5, 1.1, 0.8, 0.07, 0, mulc(STEEL, 0.7));
         for (q = 0; q < 3; q++) { var bx = x1 + 0.0, by = yF + 0.4 + q * 0.9; GV.sphere(x1 + 0.12, by, zp + 1.7 + (q % 2) * 0.35, 0.13, 8, 6, q === 1 ? [0.95, 0.9, 0.85] : [0.92, 0.42, 0.2]); }
       } else if (kind === 'supu') {
-        WV.beam([cx - 0.7, cy2, zc], [cx - 0.7, cy2, zc + 0.42], 0.3, 0.3, 12, mulc(STEEL, 0.75), true); WV.beam([cx - 0.7, cy2, zc + 0.42], [cx - 0.7, cy2, zc + 0.47], 0.3, 0.27, 12, STEEL, true);
-        WV.beam([cx - 0.35, cy2 - 0.05, zc + 0.5], [cx - 0.05, cy2 - 0.2, zc + 0.35], 0.012, 0.012, 4, STEEL);
+        var potH = T ? 0.24 : 0.42; WV.beam([cx - 0.7, cy2, zc], [cx - 0.7, cy2, zc + potH], 0.3, 0.3, 16, mulc(STEEL, 0.75), true); WV.beam([cx - 0.7, cy2, zc + potH], [cx - 0.7, cy2, zc + potH + 0.05], 0.3, 0.29, 16, STEEL, !T);
+        if (!T) WV.beam([cx - 0.35, cy2 - 0.05, zc + 0.5], [cx - 0.05, cy2 - 0.2, zc + 0.35], 0.012, 0.012, 4, STEEL);
         for (q = 0; q < 6; q++) bulb(LY.venue, cx - 0.7 + (r() - 0.5) * 0.2, cy2 + (r() - 0.5) * 0.2, zc + 0.5, [0.9, 0.9, 0.95], 0.1, 7, 1.5 + r() * 2);
-        for (q = 0; q < 5; q++) WV.beam([cx + 0.6, cy2, zc + q * 0.035], [cx + 0.6, cy2, zc + q * 0.035 + 0.03], 0.11, 0.1, 8, q % 2 ? [0.9, 0.92, 0.9] : [0.35, 0.5, 0.62], true);
-        for (q = 0; q < 3; q++) GV.sphere(cx + 1.3 + q * 0.28, cy2 - 0.05, zc + 0.1, 0.12, 6, 4, tone([0.74, 0.5, 0.26], 0.2));
+        if (T) {          // 2026-12-20 なべの 中に 野菜スープ・よそった ポタージュ・重ねた うつわ・パンかご(切った バゲット)
+          T.potSoup(cx - 0.7, cy2, zc + potH + 0.025, 0.28); [-1, 1].forEach(function (sd) { WV.beam([cx - 0.7 + sd * 0.3, cy2, zc + potH - 0.02], [cx - 0.7 + sd * 0.38, cy2, zc + potH], 0.02, 0.02, 5, STEEL); });
+          T.potage(cx + 0.05, cy2 - 0.17, zc, 1.7); T.potage(cx + 0.42, cy2 - 0.2, zc, 1.7); WV.box(cx + 0.25, cy2 + 0.15, zc, 0.6, 0.3, 0.12, 0, tone(OAK, 0.1)); T.potage(cx + 0.1, cy2 + 0.15, zc + 0.12, 1.6); T.potage(cx + 0.4, cy2 + 0.15, zc + 0.12, 1.6);
+          for (q = 0; q < 5; q++) T.bowl(cx + 0.86, cy2 + 0.05, zc + q * 0.03, 0.14, 0.1, [0.34, 0.47, 0.58], [0.94, 0.9, 0.82], [0.92, 0.88, 0.8]);
+          WV.beam([cx + 1.45, cy2 - 0.02, zc], [cx + 1.45, cy2 - 0.02, zc + 0.1], 0.24, 0.27, 14, [0.62, 0.45, 0.25], true); WV.beam([cx + 1.45, cy2 - 0.02, zc + 0.1], [cx + 1.45, cy2 - 0.02, zc + 0.12], 0.275, 0.275, 14, [0.42, 0.29, 0.15], false);
+          for (q = 0; q < 7; q++) T.breadSlice(cx + 1.28 + (q % 4) * 0.115, cy2 - 0.12 + Math.floor(q / 4) * 0.17, zc + 0.1 + (q % 2) * 0.015, 0.2 + q, 1.5);
+          T.baguette([cx + 1.3, cy2 + 0.16, zc + 0.14], [cx + 1.68, cy2 + 0.04, zc + 0.16], 1);
+          WV.beam([cx - 0.62, cy2 - 0.1, zc + 0.75], [cx - 0.78, cy2 + 0.04, zc + 0.36], 0.008, 0.008, 4, STEEL); WV.beam([cx - 0.79, cy2 + 0.05, zc + 0.38], [cx - 0.79, cy2 + 0.05, zc + 0.43], 0.05, 0.045, 8, STEEL, true);   // おたま
+        } else {
+          for (q = 0; q < 5; q++) WV.beam([cx + 0.6, cy2, zc + q * 0.035], [cx + 0.6, cy2, zc + q * 0.035 + 0.03], 0.11, 0.1, 8, q % 2 ? [0.9, 0.92, 0.9] : [0.35, 0.5, 0.62], true);
+          for (q = 0; q < 3; q++) GV.sphere(cx + 1.3 + q * 0.28, cy2 - 0.05, zc + 0.1, 0.12, 6, 4, tone([0.74, 0.5, 0.26], 0.2));
+        }
         for (q = 0; q < 6; q++) WV.beam([x0 + 0.5 + q * 0.5, yB - 0.4, zp + 1.35], [x0 + 0.5 + q * 0.5, yB - 0.4, zp + 1.62], 0.1, 0.1, 8, tone([0.7, 0.62, 0.5], 0.3), true);
       } else if (kind === 'wine') {
-        WV.beam([cx - 1.2, cy2, zc], [cx - 1.2, cy2, zc + 0.5], 0.23, 0.2, 12, COP, true); GV.sphere(cx - 1.2, cy2, zc + 0.56, 0.2, 10, 6, COP); WV.beam([cx - 1.0, cy2, zc + 0.35], [cx - 0.78, cy2 - 0.1, zc + 0.4], 0.03, 0.02, 5, COP);
-        for (q = 0; q < 6; q++) WV.beam([cx - 0.1 + (q % 3) * 0.22, cy2 - 0.08 + Math.floor(q / 3) * 0.2, zc], [cx - 0.1 + (q % 3) * 0.22, cy2 - 0.08 + Math.floor(q / 3) * 0.2, zc + 0.09], 0.05, 0.05, 8, q % 2 ? [0.92, 0.9, 0.85] : [0.74, 0.42, 0.3], true);
+        if (T) {          // 2026-12-20 ふたを とった 銅なべに ホットワイン(オレンジ・八角・シナモン)・ガラスの マグ(赤ワイン/りんご/ぶどう)・くだものの かご
+          WV.beam([cx - 1.2, cy2, zc], [cx - 1.2, cy2, zc + 0.26], 0.25, 0.28, 16, COP, true); WV.beam([cx - 1.2, cy2, zc + 0.26], [cx - 1.2, cy2, zc + 0.29], 0.295, 0.295, 16, tone(COP, 0.1), false);
+          [-1, 1].forEach(function (sd) { WV.beam([cx - 1.2 + sd * 0.29, cy2, zc + 0.2], [cx - 1.2 + sd * 0.37, cy2, zc + 0.24], 0.018, 0.018, 5, COP); });
+          T.wineSurface(cx - 1.2, cy2, zc + 0.25, 0.25);
+          WV.beam([cx - 1.02, cy2 - 0.1, zc + 0.62], [cx - 1.14, cy2 - 0.02, zc + 0.2], 0.008, 0.008, 4, STEEL);
+          for (q = 0; q < 6; q++) bulb(LY.venue, cx - 1.2 + (r() - 0.5) * 0.3, cy2 + (r() - 0.5) * 0.3, zc + 0.5, [0.9, 0.9, 0.95], 0.1, 7, 1.5 + r() * 2);     // 湯気
+          var DRK = [[0.45, 0.05, 0.08], [0.86, 0.5, 0.14], [0.36, 0.06, 0.3]], GAR = ['orange', 'apple', ''];
+          WV.box(cx + 0.02, cy2 + 0.14, zc, 0.95, 0.28, 0.12, 0, tone(OAK, 0.1));
+          for (q = 0; q < 6; q++) T.glassMug(cx - 0.32 + (q % 3) * 0.34, cy2 - 0.17 + Math.floor(q / 3) * 0.31, zc + Math.floor(q / 3) * 0.12, -1.3 - q * 0.2, 1.75, DRK[q % 3], GAR[q % 3]);
+          WV.beam([cx + 1.55, cy2, zc], [cx + 1.55, cy2, zc + 0.08], 0.2, 0.25, 14, [0.62, 0.45, 0.25], true);
+          for (q = 0; q < 5; q++) { var fa = q * 1.25; if (q % 2) T.orange(cx + 1.55 + Math.cos(fa) * 0.12, cy2 + Math.sin(fa) * 0.12, zc + 0.06, 1.15); else T.apple(cx + 1.55 + Math.cos(fa) * 0.12, cy2 + Math.sin(fa) * 0.12, zc + 0.05, 1.15); }
+          T.apple(cx + 1.55, cy2, zc + 0.12, 1.15); T.grapes(cx + 1.0, cy2 + 0.1, zc, 1.9);
+          for (q = 0; q < 4; q++) T.orangeSlice(cx + 0.78 + q * 0.09, cy2 - 0.22, zc + 0.006 + q * 0.002, q, 0.06, 0);
+        } else {
+          WV.beam([cx - 1.2, cy2, zc], [cx - 1.2, cy2, zc + 0.5], 0.23, 0.2, 12, COP, true); GV.sphere(cx - 1.2, cy2, zc + 0.56, 0.2, 10, 6, COP); WV.beam([cx - 1.0, cy2, zc + 0.35], [cx - 0.78, cy2 - 0.1, zc + 0.4], 0.03, 0.02, 5, COP);
+          for (q = 0; q < 6; q++) WV.beam([cx - 0.1 + (q % 3) * 0.22, cy2 - 0.08 + Math.floor(q / 3) * 0.2, zc], [cx - 0.1 + (q % 3) * 0.22, cy2 - 0.08 + Math.floor(q / 3) * 0.2, zc + 0.09], 0.05, 0.05, 8, q % 2 ? [0.92, 0.9, 0.85] : [0.74, 0.42, 0.3], true);
+        }
         for (q = 0; q < 9; q++) WV.beam([cx - 1.6 + q * 0.4, yB - 0.4, zp + 1.37], [cx - 1.6 + q * 0.4, yB - 0.4, zp + 1.67], 0.04, 0.04, 6, q % 3 === 0 ? [0.28, 0.1, 0.1] : [0.12, 0.28, 0.16], true);
         chalk(cx, yB - 0.075, zp + 2.0, 1.5, 0.8, 5);
         strand(LY.venue, catenary([x0 + 0.2, yfr - 0.04, zf - 0.55], [x1 - 0.2, yfr - 0.04, zf - 0.55], 0.12, 6), 0.4, function () { return [1.0, 0.6, 0.18]; }, 0.1, 0, 2);
         var bx0 = tx0 + 0.65, by0 = tY0 + 0.8, zT = hT(bx0, by0) - 0.03; WV.beam([bx0, by0, zT - 0.08], [bx0, by0, zT + 1.0], 0.32, 0.32, 12, OAK, true); WV.beam([bx0, by0, zT + 0.3], [bx0, by0, zT + 0.33], 0.335, 0.335, 12, CH); WV.beam([bx0, by0, zT + 0.7], [bx0, by0, zT + 0.73], 0.335, 0.335, 12, CH);
-        for (q = 0; q < 2; q++) WV.beam([bx0 - 0.1 + q * 0.2, by0, zT + 1.0], [bx0 - 0.1 + q * 0.2, by0, zT + 1.09], 0.05, 0.05, 8, q ? [0.92, 0.9, 0.85] : [0.74, 0.42, 0.3], true);
+        for (q = 0; q < 2; q++) { if (T) T.glassMug(bx0 - 0.1 + q * 0.2, by0, zT + 1.0, -1.4 + q, 1.25, q ? [0.86, 0.5, 0.14] : [0.45, 0.05, 0.08], q ? 'apple' : 'orange'); else WV.beam([bx0 - 0.1 + q * 0.2, by0, zT + 1.0], [bx0 - 0.1 + q * 0.2, by0, zT + 1.09], 0.05, 0.05, 8, q ? [0.92, 0.9, 0.85] : [0.74, 0.42, 0.3], true); }
         addBlock(bx0, by0, 0.36);
       } else if (kind === 'sumoa') {
-        for (q = 0; q < 3; q++) GV.sphere(cx - 1.7 + q * 0.3, cy2 - 0.05, zc + 0.14, 0.13, 8, 6, [0.96, 0.94, 0.88]);
-        for (q = 0; q < 4; q++) WV.box(cx - 0.4 + (q % 2) * 0.05, cy2, zc + q * 0.05, 0.3, 0.2, 0.05, 0.1 * q, [0.28, 0.16, 0.1]);
-        for (q = 0; q < 3; q++) WV.box(cx + 0.5 + q * 0.04, cy2 + 0.02, zc + q * 0.04, 0.32, 0.3, 0.04, 0.2 * q, [0.8, 0.6, 0.34]);
-        WV.box(cx + 1.5, cy2, zc, 0.5, 0.4, 0.34, 0, CH2); GV.quad([cx + 1.3, cy2 - 0.15, zc + 0.35], [cx + 1.7, cy2 - 0.15, zc + 0.35], [cx + 1.7, cy2 + 0.15, zc + 0.35], [cx + 1.3, cy2 + 0.15, zc + 0.35], [1.0, 0.4, 0.12], null, [0, 0, 1]);
+        if (T) {          // 2026-12-20 マシュマロの びん・板チョコ・クラッカー・できあがりの スモア・ホットチョコ・クッキー
+          T.lathe(cx - 1.75, cy2 + 0.05, zc, 6, 20, function (t) { return 0.13 * (t < 0.85 ? 1 : 0.75); }, function (t) { return 0.34 * t; }, function () { return [0.85, 0.92, 0.95]; }, { axisC: true, B: G.vs });
+          for (q = 0; q < 26; q++) T.marshmallow(cx - 1.75 + Math.cos(q * 2.4) * 0.075 * ((q % 3) / 2 + 0.2), cy2 + 0.05 + Math.sin(q * 2.4) * 0.075 * ((q % 3) / 2 + 0.2), zc + 0.005 + Math.floor(q / 4) * 0.045, 1.25, 0);
+          WV.beam([cx - 1.75, cy2 + 0.05, zc + 0.34], [cx - 1.75, cy2 + 0.05, zc + 0.37], 0.1, 0.1, 14, [0.7, 0.48, 0.28], true);
+          for (q = 0; q < 4; q++) { WV.box(cx - 1.15 + (q % 2) * 0.03, cy2 - 0.02, zc + q * 0.022, 0.26, 0.13, 0.02, 0.1 * q, [0.86, 0.12, 0.16]); WV.box(cx - 1.15 + (q % 2) * 0.03, cy2 - 0.02, zc + q * 0.022 + 0.02, 0.23, 0.11, 0.003, 0.1 * q, [0.3, 0.15, 0.08]); }
+          for (q = 0; q < 6; q++) T.graham(cx - 0.62, cy2 + 0.0, zc + q * 0.0125, 0.15 * q, 1.8);
+          WV.beam([cx + 0.05, cy2 - 0.04, zc], [cx + 0.05, cy2 - 0.04, zc + 0.14], 0.04, 0.05, 8, [0.94, 0.92, 0.88], true); WV.beam([cx + 0.05, cy2 - 0.04, zc + 0.14], [cx + 0.05, cy2 - 0.04, zc + 0.16], 0.3, 0.3, 20, [0.95, 0.93, 0.9], true);     // 足つきの お皿
+          for (q = 0; q < 4; q++) T.smore(cx - 0.08 + (q % 2) * 0.24, cy2 - 0.14 + Math.floor(q / 2) * 0.19, zc + 0.16, 0.3 * q - 0.2, 1.75);
+          T.cocoa(cx + 0.58, cy2 - 0.15, zc, -0.9, 1.8); T.cocoa(cx + 0.78, cy2 + 0.12, zc, -1.4, 1.8, [0.18, 0.32, 0.45]);
+          T.lathe(cx + 1.12, cy2 - 0.06, zc, 2, 22, function (t) { return 0.2 * t; }, function (t) { return 0.014 * t * t; }, function () { return [0.94, 0.92, 0.88]; });
+          for (q = 0; q < 6; q++) T.cookie(cx + 1.04 + (q % 3) * 0.09 - 0.04, cy2 - 0.12 + (q % 2) * 0.1, zc + 0.01 + Math.floor(q / 3) * 0.022, q, 1.55);
+        } else {
+          for (q = 0; q < 3; q++) GV.sphere(cx - 1.7 + q * 0.3, cy2 - 0.05, zc + 0.14, 0.13, 8, 6, [0.96, 0.94, 0.88]);
+          for (q = 0; q < 4; q++) WV.box(cx - 0.4 + (q % 2) * 0.05, cy2, zc + q * 0.05, 0.3, 0.2, 0.05, 0.1 * q, [0.28, 0.16, 0.1]);
+          for (q = 0; q < 3; q++) WV.box(cx + 0.5 + q * 0.04, cy2 + 0.02, zc + q * 0.04, 0.32, 0.3, 0.04, 0.2 * q, [0.8, 0.6, 0.34]);
+        }
+        WV.box(cx + 1.7, cy2, zc, 0.5, 0.4, 0.34, 0, CH2); GV.quad([cx + 1.5, cy2 - 0.15, zc + 0.35], [cx + 1.9, cy2 - 0.15, zc + 0.35], [cx + 1.9, cy2 + 0.15, zc + 0.35], [cx + 1.5, cy2 + 0.15, zc + 0.35], [1.0, 0.4, 0.12], null, [0, 0, 1]);
+        if (T) for (q = 0; q < 3; q++) { var mx = cx + 1.58 + q * 0.12; T.stick([mx, cy2 + 0.3, zc + 0.36], [mx - 0.01, cy2 - 0.05, zc + 0.45], 0.004, [0.62, 0.44, 0.24]); T.marshmallow(mx - 0.008, cy2 + 0.04, zc + 0.425, 1.2, 0.8); }
         var fx2 = tx0 + 0.75, fy2 = tY0 + 0.95, zT = hT(fx2, fy2) + 0.1;   // hamabe_asobi.js の マシュマロの火も 同じ 計算(2026-12-19 砂の上)                                                                                // 焚き火のテーブル(低い・まわりに 低い いす)
         WV.box(fx2, fy2, zT - 0.2, 0.95, 0.95, 0.62, 0, CH2); GV.quad([fx2 - 0.32, fy2 - 0.32, zT + 0.43], [fx2 + 0.32, fy2 - 0.32, zT + 0.43], [fx2 + 0.32, fy2 + 0.32, zT + 0.43], [fx2 - 0.32, fy2 + 0.32, zT + 0.43], [1.0, 0.4, 0.12], null, [0, 0, 1]); fire(fx2, fy2, zT + 0.4, false); addBlock(fx2, fy2, 0.6); FLAMEP.push({ x: fx2, y: fy2, z: zT + 0.44, s: 0.5, gr: 1.5, gz: zT + 0.015, ember: 0.27, seed: 7.7 });
-        for (q = 0; q < 4; q++) { var sa = q * Math.PI / 2 + 0.78, sx2 = fx2 + Math.cos(sa) * 0.62, sy2 = fy2 + Math.sin(sa) * 0.62; WV.box(sx2, sy2, zT - 0.2, 0.36, 0.36, 0.46, sa, tone(OAK, 0.3)); WV.beam([fx2 + Math.cos(sa) * 0.3, fy2 + Math.sin(sa) * 0.3, zT + 0.46], [fx2 + Math.cos(sa) * 0.72, fy2 + Math.sin(sa) * 0.72, zT + 0.56], 0.008, 0.008, 3, STEEL); GV.sphere(fx2 + Math.cos(sa) * 0.31, fy2 + Math.sin(sa) * 0.31, zT + 0.46, 0.04, 5, 3, [0.98, 0.95, 0.9]); blanket(sx2, sy2, zT + 0.27, 0.22, WOOL[(q + 1) % WOOL.length]); addBlock(sx2, sy2, 0.22); }
+        for (q = 0; q < 4; q++) { var sa = q * Math.PI / 2 + 0.78, sx2 = fx2 + Math.cos(sa) * 0.62, sy2 = fy2 + Math.sin(sa) * 0.62; WV.box(sx2, sy2, zT - 0.2, 0.36, 0.36, 0.46, sa, tone(OAK, 0.3)); WV.beam([fx2 + Math.cos(sa) * 0.3, fy2 + Math.sin(sa) * 0.3, zT + 0.46], [fx2 + Math.cos(sa) * 0.72, fy2 + Math.sin(sa) * 0.72, zT + 0.56], 0.008, 0.008, 3, STEEL); if (T) T.marshmallow(fx2 + Math.cos(sa) * 0.31, fy2 + Math.sin(sa) * 0.31, zT + 0.44, 1.3, 0.7); else GV.sphere(fx2 + Math.cos(sa) * 0.31, fy2 + Math.sin(sa) * 0.31, zT + 0.46, 0.04, 5, 3, [0.98, 0.95, 0.9]); blanket(sx2, sy2, zT + 0.27, 0.22, WOOL[(q + 1) % WOOL.length]); addBlock(sx2, sy2, 0.22); }
       } else if (kind === 'churros') {
-        for (q = 0; q < 3; q++) { var ax = cx - 1.7 + q * 0.38; WV.beam([ax, cy2, zc], [ax, cy2, zc + 0.3], 0.04, 0.12, 8, [0.96, 0.92, 0.82], false); for (var q2 = 0; q2 < 4; q2++) WV.beam([ax, cy2, zc + 0.28], [ax + (q2 - 1.5) * 0.05, cy2 + (q2 % 2 - 0.5) * 0.06, zc + 0.52 + (q2 % 2) * 0.03], 0.02, 0.02, 5, tone([0.88, 0.6, 0.24], 0.2), true); }
-        WV.beam([cx - 0.3, cy2, zc], [cx - 0.3, cy2, zc + 0.14], 0.17, 0.15, 12, [0.3, 0.17, 0.1], true); bulb(LY.venue, cx - 0.3, cy2, zc + 0.1, [1.0, 0.6, 0.3], 0.4, 0, 0);
-        WV.box(cx + 0.7, cy2, zc, 0.8, 0.44, 0.2, 0, STEEL); for (q = 0; q < 8; q++) WV.beam([cx + 0.4 + q * 0.085, cy2 - 0.1, zc + 0.24], [cx + 0.55 + q * 0.085, cy2 + 0.12, zc + 0.27], 0.02, 0.02, 5, tone([0.9, 0.62, 0.26], 0.2), true);
-        WV.beam([cx + 1.7, cy2, zc], [cx + 1.7, cy2, zc + 0.16], 0.05, 0.05, 8, [0.96, 0.96, 0.96], true);
+        if (T) {          // 2026-12-20 紙コップの チュロス(粉砂糖/チョコがけ)・チョコの なべ・あげ油の中の うずまき・チョコの カップ
+          T.churroCup(cx - 1.9, cy2 - 0.14, zc, 0, 1.6, false); T.churroCup(cx - 1.52, cy2 + 0.04, zc, 0.8, 1.6, true); T.churroCup(cx - 1.15, cy2 - 0.16, zc, 1.6, 1.6, false);
+          WV.beam([cx - 0.55, cy2, zc], [cx - 0.55, cy2, zc + 0.16], 0.2, 0.21, 16, [0.74, 0.76, 0.8], true); WV.beam([cx - 0.55, cy2, zc + 0.16], [cx - 0.55, cy2, zc + 0.18], 0.215, 0.215, 16, STEEL, false);
+          T.surface(cx - 0.55, cy2, zc + 0.165, 0.2, function (t, sa) { return Math.abs(Math.sin(sa * 6.28 + t * 5)) > 0.94 ? [0.42, 0.2, 0.09] : [0.27, 0.11, 0.05]; });
+          WV.beam([cx - 0.45, cy2 + 0.08, zc + 0.5], [cx - 0.52, cy2 + 0.02, zc + 0.12], 0.008, 0.008, 4, STEEL);
+          WV.box(cx + 0.55, cy2, zc, 0.86, 0.48, 0.2, 0, STEEL); WV.box(cx + 0.55, cy2, zc + 0.2, 0.9, 0.52, 0.02, 0, mulc(STEEL, 1.1));
+          T.surface(cx + 0.55, cy2, zc + 0.205, 0.22, function () { return [0.86, 0.6, 0.18]; }, 4);
+          GV.quad([cx + 0.15, cy2 - 0.22, zc + 0.207], [cx + 0.95, cy2 - 0.22, zc + 0.207], [cx + 0.95, cy2 + 0.22, zc + 0.207], [cx + 0.15, cy2 + 0.22, zc + 0.207], [0.62, 0.42, 0.12], null, [0, 0, 1]);
+          T.rueda(cx + 0.42, cy2, zc + 0.22, 1.4);
+          for (q = 0; q < 3; q++) T.churro(function (t) { return [cx + 0.68 + t * 0.22, cy2 - 0.12 + q * 0.12, zc + 0.225]; }, 1.2, null, false);
+          for (q = 0; q < 6; q++) bulb(LY.venue, cx + 0.3 + r() * 0.5, cy2 + (r() - 0.5) * 0.3, zc + 0.35, [0.9, 0.9, 0.95], 0.08, 7, 1.5 + r() * 2);
+          T.chocoCup(cx + 1.45, cy2 - 0.12, zc, -0.5, 1.9); T.chocoCup(cx + 1.85, cy2 + 0.1, zc, -1.1, 1.9);
+          for (q = 0; q < 3; q++) WV.box(cx + 2.1, cy2 - 0.1 + q * 0.004, zc + q * 0.004, 0.16, 0.16, 0.004, q * 0.3, [0.98, 0.96, 0.92]);   // 紙ナプキン
+        } else {
+          for (q = 0; q < 3; q++) { var ax = cx - 1.7 + q * 0.38; WV.beam([ax, cy2, zc], [ax, cy2, zc + 0.3], 0.04, 0.12, 8, [0.96, 0.92, 0.82], false); for (var q2 = 0; q2 < 4; q2++) WV.beam([ax, cy2, zc + 0.28], [ax + (q2 - 1.5) * 0.05, cy2 + (q2 % 2 - 0.5) * 0.06, zc + 0.52 + (q2 % 2) * 0.03], 0.02, 0.02, 5, tone([0.88, 0.6, 0.24], 0.2), true); }
+          WV.beam([cx - 0.3, cy2, zc], [cx - 0.3, cy2, zc + 0.14], 0.17, 0.15, 12, [0.3, 0.17, 0.1], true); bulb(LY.venue, cx - 0.3, cy2, zc + 0.1, [1.0, 0.6, 0.3], 0.4, 0, 0);
+          WV.box(cx + 0.7, cy2, zc, 0.8, 0.44, 0.2, 0, STEEL); for (q = 0; q < 8; q++) WV.beam([cx + 0.4 + q * 0.085, cy2 - 0.1, zc + 0.24], [cx + 0.55 + q * 0.085, cy2 + 0.12, zc + 0.27], 0.02, 0.02, 5, tone([0.9, 0.62, 0.26], 0.2), true);
+          WV.beam([cx + 1.7, cy2, zc], [cx + 1.7, cy2, zc + 0.16], 0.05, 0.05, 8, [0.96, 0.96, 0.96], true);
+        }
         for (q = 0; q < 6; q++) WV.box(x0 + 0.5 + q * 0.62, yB - 0.4, zp + 1.35, 0.4, 0.2, 0.18, 0, tone([[0.95, 0.85, 0.7], [0.88, 0.6, 0.5], [0.6, 0.45, 0.35]][q % 3], 0.1));
       }
       (sh['店の人'] || []).forEach(function (m) {
@@ -1063,23 +1143,93 @@
   }
 
   function buildBargeBuoys(G) {
-    var Bg = CFG['会場']['台船'], x = Bg['位置'][0], y = Bg['位置'][1], bl = Bg['大きさ'][0], bw = Bg['大きさ'][1], k;
-    G.vw.box(x, y, -0.7, bl, bw, 2.55, 0, [0.12, 0.14, 0.2]);                          // 船体(甲板は z=1.85)
-    G.vw.box(x, y, 1.82, bl - 0.4, bw - 0.4, 0.06, 0, [0.28, 0.27, 0.26]);
-    G.vw.box(x - bl / 2 + 3.0, y, 1.88, 4.6, 4.0, 2.9, 0, [0.62, 0.6, 0.56]);          // キャビン(西はし)
-    G.vw.box(x - bl / 2 + 3.0, y, 4.78, 5.0, 4.4, 0.15, 0, C0.darkw);
-    for (k = 0; k < 4; k++) G.vg.quad([x - bl / 2 + 1.3 + k * 1.1, y - 2.03, 2.9], [x - bl / 2 + 2.1 + k * 1.1, y - 2.03, 2.9], [x - bl / 2 + 2.1 + k * 1.1, y - 2.03, 3.7], [x - bl / 2 + 1.3 + k * 1.1, y - 2.03, 3.7], [1.0, 0.8, 0.45], null, [0, -1, 0]);
-    G.vm.beam([x - bl / 2 + 3.0, y, 4.9], [x - bl / 2 + 3.0, y, 8.2], 0.07, 0.05, 5, [0.6, 0.6, 0.6]);
-    bulb(LY.venue, x - bl / 2 + 3.0, y, 8.3, [1, 1, 0.95], 0.4, 3, 0);                  // 白いとう頭灯
-    bulb(LY.venue, x - bl / 2 + 0.5, y - bw / 2 + 0.2, 2.6, [1.0, 0.18, 0.15], 0.45, 4, 0);      // 左の赤
-    bulb(LY.venue, x - bl / 2 + 0.5, y + bw / 2 - 0.2, 2.6, [0.2, 1.0, 0.45], 0.45, 4, 0);        // 右の緑
-    // 発射台3組(筒5本ずつ・すこし沖に かたむける)
-    for (var r = 0; r < 3; r++) {
-      var rx = x - 1.0 + r * 5.5;
-      G.vm.box(rx, y, 1.88, 3.2, 1.2, 0.35, 0, [0.2, 0.2, 0.22]);
-      for (k = 0; k < 5; k++) { var tx = rx - 1.2 + k * 0.6; G.vm.beam([tx, y - 0.1, 2.1], [tx, y + 0.35, 4.4], 0.2, 0.2, 6, [0.28, 0.28, 0.3], true); }
+    // 2026-12-20 ノブさん「打ち上げの 下の 船を 豪華客船に。遠目だから 細かくなくていいけど、だからこそ ちゃんと描いて。
+    //   大きめに。でも メインには しないで 控えめに」→ 長さ 50m の 白い客船(紺の 船底・金の線・4段の 客室・えんとつ・救命ボート・満艦飾)
+    //   花火は 最上階(サンデッキ)から 打ち上げ、ナイアガラは 浜の側の 船べりに 張る
+    var Bg = CFG['会場']['台船'], X = Bg['位置'][0], Y = Bg['位置'][1], LL = Bg['大きさ'][0], HW = Bg['大きさ'][1] / 2, xs = X - LL / 2, k, i, j, r = mulberry(7700221);
+    var NAVY = [0.07, 0.1, 0.19], WH = [0.85, 0.85, 0.83], WH2 = [0.78, 0.78, 0.77], GOLDL = [0.72, 0.56, 0.3], ROOF = [0.6, 0.62, 0.64], GLS = [0.1, 0.14, 0.22], WB = G.vw, GB = G.vg;
+    function hwAt(u) { if (u >= 1) return 0; if (u > 0.72) { var q = (u - 0.72) / 0.28; return HW * Math.sqrt(Math.max(0, 1 - q * q)); } if (u < 0.05) return HW * (0.88 + 0.12 * Math.sqrt(u / 0.05)); return HW; }
+    function deckZ(u) { return 4.6 + 1.0 * Math.pow(u, 2.4); }          // 船首に むかって 少し 反りあがる
+    function hp(u, sd, z, w) { return [xs + u * LL, Y + sd * w, z]; }
+    function nrmOf(p0, p1, sd) { var dx = p1[0] - p0[0], dw = (p1[1] - p0[1]) * sd, l = Math.hypot(dx, dw) || 1; return [-dw / l, sd * dx / l, 0]; }
+    // 船体(両側): 紺の 船底 → 白い 胴。金の 線を 2本
+    var NS = 34;
+    [1, -1].forEach(function (sd) {
+      for (i = 0; i < NS; i++) {
+        var u0 = i / NS, u1 = (i + 1) / NS, ub0 = Math.min(1, u0 * 1.1), ub1 = Math.min(1, u1 * 1.1);          // 船首は 下ほど 早く 細くなる(とがった 船首)
+        var a0 = hp(u0, sd, -0.6, hwAt(ub0) * 0.93), a1 = hp(u1, sd, -0.6, hwAt(ub1) * 0.93), m0 = hp(u0, sd, 1.7, hwAt(Math.min(1, u0 * 1.05))), m1 = hp(u1, sd, 1.7, hwAt(Math.min(1, u1 * 1.05)));
+        var t0 = hp(u0, sd, deckZ(u0), hwAt(u0)), t1 = hp(u1, sd, deckZ(u1), hwAt(u1)), n = nrmOf(t0, t1, sd);
+        WB.quad(a0, a1, m1, m0, NAVY, null, n); WB.quad(m0, m1, t1, t0, WH, null, n);
+        [[1.7, 1.86], [deckZ(u0) - 0.42, deckZ(u0) - 0.3]].forEach(function (zz, q) {
+          var w0 = hwAt(u0) + 0.02, w1 = hwAt(u1) + 0.02, za = q ? deckZ(u0) - 0.42 : zz[0], zb = q ? deckZ(u1) - 0.42 : zz[0];
+          WB.quad(hp(u0, sd, za, w0), hp(u1, sd, zb, w1), hp(u1, sd, zb + 0.14, w1), hp(u0, sd, za + 0.14, w0), GOLDL, null, n);
+        });
+        // 船の 甲板(上から 見える 所)
+        if (sd > 0) WB.quad(hp(u0, -1, deckZ(u0), hwAt(u0)), hp(u1, -1, deckZ(u1), hwAt(u1)), hp(u1, 1, deckZ(u1), hwAt(u1)), hp(u0, 1, deckZ(u0), hwAt(u0)), [0.44, 0.34, 0.25], null, [0, 0, 1]);
+      }
+      // 丸窓(2列)
+      for (var x = xs + 3.5; x < xs + LL * 0.86; x += 1.55) for (j = 0; j < 2; j++) if (r() < 0.62) { var u = (x - xs) / LL, w = hwAt(u) + 0.05, zc = 2.55 + j * 1.0; GB.quad([x - 0.22, Y + sd * w, zc - 0.22], [x + 0.22, Y + sd * w, zc - 0.22], [x + 0.22, Y + sd * w, zc + 0.22], [x - 0.22, Y + sd * w, zc + 0.22], r() < 0.3 ? [1.0, 0.9, 0.7] : [1.0, 0.74, 0.42], null, [0, sd, 0]); }
+    });
+    WB.quad([xs, Y - hwAt(0) * 0.93, -0.6], [xs, Y + hwAt(0) * 0.93, -0.6], [xs, Y + hwAt(0), deckZ(0)], [xs, Y - hwAt(0), deckZ(0)], WH2, null, [-1, 0, 0]);          // 船尾
+    // 客室の 段(前が 丸い)
+    function tier(xa, xb, hw, z0, z1, win) {
+      var xf = xb - hw * 1.15, pts = [[xa, -hw]], q;
+      for (q = 0; q <= 10; q++) { var an = -Math.PI / 2 + q / 10 * Math.PI; pts.push([xf + (xb - xf) * Math.cos(an), hw * Math.sin(an)]); }
+      pts.push([xa, hw]);
+      var cx0 = (xa + xb) / 2;
+      for (q = 0; q < pts.length; q++) {
+        var p0 = pts[q], p1 = pts[(q + 1) % pts.length], ex = p1[0] - p0[0], ey = p1[1] - p0[1], el = Math.hypot(ex, ey) || 1, nx = ey / el, ny = -ex / el;
+        if (nx * ((p0[0] + p1[0]) / 2 - cx0) + ny * ((p0[1] + p1[1]) / 2) < 0) { nx = -nx; ny = -ny; }
+        WB.quad([p0[0], Y + p0[1], z0], [p1[0], Y + p1[1], z0], [p1[0], Y + p1[1], z1], [p0[0], Y + p0[1], z1], WH, null, [nx, ny, 0]);
+        if (q === pts.length - 1) continue;          // うしろの 壁は 窓なし
+        var o1 = 0.03, wa = z0 + 0.85, wbz = z0 + 1.85;
+        WB.quad([p0[0] + nx * o1, Y + p0[1] + ny * o1, wa], [p1[0] + nx * o1, Y + p1[1] + ny * o1, wa], [p1[0] + nx * o1, Y + p1[1] + ny * o1, wbz], [p0[0] + nx * o1, Y + p0[1] + ny * o1, wbz], GLS, null, [nx, ny, 0]);
+        WB.quad([p0[0] + nx * 0.25, Y + p0[1] + ny * 0.25, z0 + 0.02], [p1[0] + nx * 0.25, Y + p1[1] + ny * 0.25, z0 + 0.02], [p1[0] + nx * 0.25, Y + p1[1] + ny * 0.25, z0 + 0.14], [p0[0] + nx * 0.25, Y + p0[1] + ny * 0.25, z0 + 0.14], WH2, null, [nx, ny, 0]);          // ベランダの へり
+        var segL = el, nw = Math.max(1, Math.floor(segL / 1.7));
+        for (var w2 = 0; w2 < nw; w2++) {
+          if (r() > win) continue;
+          var f0 = (w2 + 0.2) / nw, f1 = (w2 + 0.8) / nw, o2 = 0.06, wc = r() < 0.25 ? [1.0, 0.88, 0.66] : (r() < 0.5 ? [1.0, 0.72, 0.4] : [0.98, 0.78, 0.52]);
+          GB.quad([p0[0] + ex * f0 + nx * o2, Y + p0[1] + ey * f0 + ny * o2, wa + 0.12], [p0[0] + ex * f1 + nx * o2, Y + p0[1] + ey * f1 + ny * o2, wa + 0.12], [p0[0] + ex * f1 + nx * o2, Y + p0[1] + ey * f1 + ny * o2, wbz - 0.12], [p0[0] + ex * f0 + nx * o2, Y + p0[1] + ey * f0 + ny * o2, wbz - 0.12], wc, null, [nx, ny, 0]);
+        }
+      }
+      for (q = 1; q < pts.length - 1; q++) WB.tri3([pts[0][0], Y + pts[0][1], z1], [pts[q][0], Y + pts[q][1], z1], [pts[q + 1][0], Y + pts[q + 1][1], z1], ROOF, [0, 0, 1]);
+      WB.tri3([pts[0][0], Y + pts[0][1], z1], [pts[pts.length - 1][0], Y + pts[pts.length - 1][1], z1], [pts[0][0], Y + pts[0][1] + 0.01, z1], ROOF, [0, 0, 1]);
     }
-    for (k = 0; k <= 18; k++) bulb(LY.venue, x - bl / 2 + 0.3 + k * (bl - 0.6) / 18, y - bw / 2 + 0.02, 2.05, k % 2 ? C0.white : C0.gold, 0.12, 3, 0);
+    tier(xs + 3, xs + LL * 0.86, HW - 0.25, 5.0, 7.4, 0.7);
+    tier(xs + 5, xs + LL * 0.83, HW - 0.45, 7.4, 9.8, 0.66);
+    tier(xs + 8, xs + LL * 0.78, HW - 0.75, 9.8, 12.2, 0.6);
+    tier(xs + 14, xs + LL * 0.73, HW - 1.25, 12.2, 14.4, 0.5);
+    // ブリッジの 窓(前)
+    for (k = 0; k < 7; k++) { var ang = -0.55 + k * 0.183, bx = xs + LL * 0.73 - (HW - 1.25) * 1.15 + (HW - 1.25) * 1.15 * Math.cos(ang), by = (HW - 1.25) * Math.sin(ang); GB.quad([bx + 0.07, Y + by - 0.35, 13.1], [bx + 0.07, Y + by + 0.35, 13.1], [bx + 0.07, Y + by + 0.35, 13.9], [bx + 0.07, Y + by - 0.35, 13.9], [0.7, 0.85, 1.0], null, [Math.cos(ang), Math.sin(ang), 0]); }
+    // えんとつ(白・金の帯・紺の ふち)
+    var fx = xs + 17.5;
+    WB.beam([fx, Y, 14.4], [fx - 1.4, Y, 19.4], 1.55, 1.3, 14, WH, false); WB.beam([fx - 1.12, Y, 18.4], [fx - 1.25, Y, 18.85], 1.37, 1.35, 14, GOLDL, false); WB.beam([fx - 1.4, Y, 19.4], [fx - 1.6, Y, 20.1], 1.3, 1.25, 14, NAVY, true);          // 船尾の 方へ 少し かたむける
+    // マスト・レーダー
+    var mx = xs + LL * 0.66;
+    WB.beam([mx, Y, 14.4], [mx + 0.3, Y, 21.6], 0.13, 0.08, 6, [0.82, 0.82, 0.82]); WB.beam([mx + 0.2, Y - 1.4, 19.6], [mx + 0.2, Y + 1.4, 19.6], 0.06, 0.06, 4, [0.8, 0.8, 0.8]);
+    WB.sphere(mx - 2.6, Y, 15.1, 0.62, 8, 5, [0.92, 0.92, 0.92]);
+    // 救命ボート(だいだい)
+    [1, -1].forEach(function (sd) { for (k = 0; k < 6; k++) { var lb = xs + 10 + k * 4.6; WB.beam([lb - 1.6, Y + sd * (HW + 0.15), 6.3], [lb + 1.6, Y + sd * (HW + 0.15), 6.3], 0.62, 0.62, 8, [0.88, 0.44, 0.12], true); WB.box(lb, Y + sd * (HW + 0.15), 6.62, 2.6, 0.9, 0.22, 0, [0.9, 0.88, 0.84]); } });
+    // 打ち上げの 筒(サンデッキ)
+    for (var rr = 0; rr < 4; rr++) { var rx = xs + 21 + rr * 4.6; WB.box(rx, Y, 14.4, 2.8, 1.1, 0.3, 0, [0.2, 0.2, 0.22]); for (k = 0; k < 4; k++) WB.beam([rx - 1.0 + k * 0.66, Y - 0.1, 14.6], [rx - 1.0 + k * 0.66, Y + 0.2, 15.6], 0.18, 0.18, 6, [0.26, 0.26, 0.28], true); }
+    // ナイアガラの 線(浜の側の 船べり)
+    var NGc = CFG['花火']['ナイアガラ'];
+    if (NGc) {
+      WB.beam([NGc['x'][0], NGc['y'], NGc['高さ']], [NGc['x'][1], NGc['y'], NGc['高さ']], 0.035, 0.035, 4, [0.18, 0.18, 0.2]);
+      for (var nx2 = NGc['x'][0]; nx2 <= NGc['x'][1] + 0.01; nx2 += 6) WB.beam([nx2, NGc['y'], deckZ((nx2 - xs) / LL) - 0.05], [nx2, NGc['y'], NGc['高さ'] + 0.05], 0.04, 0.04, 4, [0.3, 0.3, 0.32]);
+    }
+    // 満艦飾(船首 → マスト → えんとつ → 船尾)の 小さな 電球。控えめな 暖かい色
+    var bow = [xs + LL - 0.3, Y, deckZ(1) + 0.4], mt = [mx + 0.3, Y, 21.5], ft = [fx - 1.5, Y, 20.2], stn = [xs + 0.4, Y, deckZ(0) + 0.6];
+    [[bow, mt, 2.2], [mt, ft, 1.2], [ft, stn, 2.4]].forEach(function (sg, q) {
+      var a0 = sg[0], a1 = sg[1], len = Math.hypot(a1[0] - a0[0], a1[2] - a0[2]), nb = Math.round(len / 1.35);
+      for (k = 0; k <= nb; k++) { var t = k / nb, z = a0[2] + (a1[2] - a0[2]) * t - sg[2] * 4 * t * (1 - t); bulb(LY.venue, a0[0] + (a1[0] - a0[0]) * t, Y, z, k % 3 === 0 ? [1.0, 0.78, 0.4] : [1.0, 0.9, 0.72], 0.11, 3, 0); }
+    });
+    // 甲板の へりの 小さな 灯り
+    [1, -1].forEach(function (sd) { for (k = 0; k <= 20; k++) { var u2 = 0.04 + k * 0.042; bulb(LY.venue, xs + u2 * LL, Y + sd * (hwAt(u2) - 0.1), deckZ(u2) + 0.5, [1.0, 0.86, 0.62], 0.09, 3, 0); } });
+    bulb(LY.venue, mx + 0.3, Y, 21.75, [1, 1, 0.95], 0.35, 3, 0);                                      // マストの 白
+    bulb(LY.venue, xs + LL * 0.73 - 2, Y + HW - 1.0, 13.4, [1.0, 0.18, 0.15], 0.35, 4, 0);             // 左げん(浜の側)の 赤
+    bulb(LY.venue, xs + LL * 0.73 - 2, Y - HW + 1.0, 13.4, [0.2, 1.0, 0.45], 0.35, 4, 0);              // 右げんの 緑
+    bulb(LY.venue, xs + 0.3, Y, deckZ(0) + 1.2, [1, 1, 0.95], 0.3, 3, 0);                              // 船尾の 白
     // 安全ブイ(入れない線)
     var Bu = CFG['会場']['ブイ'], nb = 0;
     for (var bx = Bu['x'][0]; bx <= Bu['x'][1] + 0.01; bx += Bu['間かく']) {
@@ -1099,8 +1249,8 @@
     initColors();
     BMAT = makeBulbMat();
     var root = new THREE.Group(); root.name = '花火の浜'; H.scene.add(root); S.root = root;
-    var W = new Batch(), CL = new Batch(), GL = new Batch(), GS = new Batch(), DD = new Batch();        // 材料ごとに 1つ(木・布・あかり)。木の中に 金属も入れる
-    var G = { pb: W, pw: W, vw: W, vm: W, pc: CL, vc: CL, pg: GL, pgd: GL, vg: GL, vs: GS, vd: DD };
+    var W = new Batch(), CL = new Batch(), GL = new Batch(), GS = new Batch(), DD = new Batch(), FD = new Batch();        // 材料ごとに 1つ(木・布・あかり・食べ物)。木の中に 金属も入れる
+    var G = { pb: W, pw: W, vw: W, vm: W, pc: CL, vc: CL, pg: GL, pgd: GL, vg: GL, vs: GS, vd: DD, fd: FD };
     var ONE = new Layer(); LY.path = ONE; LY.venue = ONE; LY.detail = ONE;       // 光の点も 1つにまとめる
     SIGNB = new Batch();
     // 看板の絵
@@ -1142,6 +1292,11 @@
     SIGNM = new THREE.MeshBasicMaterial({ map: ATLAS.tex, color: 0x9a9a9a }); SIGNB.mesh(SIGNM, root, '看板と掲示板');
     var matGlass = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false, emissive: 0x405060, emissiveIntensity: 0.25 });
     var gm = GS.mesh(matGlass, root, 'ガラス(風よけ・ケース)'); if (gm) gm.renderOrder = 2;
+    // 2026-12-20 食べ物(tabemono.js の なめらかな形): 少し つやの ある 材料。夜は 屋台の あかりで ほんのり 色が 浮く(光る ほどではない)
+    var matFood = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 30, specular: 0x262626, emissive: 0xffd2a0, emissiveIntensity: 0, side: THREE.DoubleSide });
+    matFood.onBeforeCompile = function (sh) { sh.fragmentShader = sh.fragmentShader.replace('vec3 totalEmissiveRadiance = emissive;', 'vec3 totalEmissiveRadiance = emissive * vColor.rgb;'); };
+    WARM.push([matFood, 0.32]); var fm = FD.mesh(matFood, root, '屋台の食べ物'); S.foodTri = FD.I.length / 3;
+    if (fm) { var fc = [42, -527]; VIS.push({ o: fm, c: fc, r: 24, lim: 70 }); }
     var matDay = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); DAYM = DD.mesh(matDay, root, '昼だけの飾り(店の前の黒板・植木・ブランケットのかご)'); if (DAYM) DAYM.visible = NIGHT < 0.45;
     buildWarm(root); buildAudience(root);
     giveCrowd();
@@ -1344,7 +1499,10 @@
   function hashStr(t) { var h = 2166136261; for (var i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
   function pick(r, W) { var tot = 0, k; for (k in W) if (k !== 'メモ') tot += W[k]; var u = r() * tot; for (k in W) { if (k === 'メモ') continue; u -= W[k]; if (u <= 0) return k; } return 'ぼたん'; }
   // 1つの ショー = 玉の ならび(いつ・どこで・どんな形で・どんな色で)。同じ 種(seed)なら 同じ
+  function hxCtx() { return { mulberry: mulberry, col: col, lerp: lerp, clamp: clamp, CFG: CFG }; }
   function genShow(seed, dur, kind, nTest, xmas) {
+    // 2026-12-20 花火の 景(1分ごとの テーマ。hanabi_keshiki.js)。?keshiki=0 で 前の 花火
+    if (dur >= 240 && kind !== 'finale' && !nTest && window.OBRA_HANABI && !/[?&]keshiki=0/.test(location.search)) { try { return window.OBRA_HANABI.gen(seed, dur, kind, xmas, hxCtx()); } catch (e) { console.error('花火の景', e); } }
     var r = mulberry(seed), F = CFG['花火'], pl = F['打ち上げ場所'], shells = [], gap = F['玉の間(秒)'], W = kind === 'special' ? F['特別の日の形の割合'] : F['ふだんの形の割合'];
     var pals = xmas ? F['クリスマスの色'].concat(F['色']) : F['色'], sz = pl['大きさ'] || [0.45, 1], X0 = pl['ひらく場所のx'][0], X1 = pl['ひらく場所のx'][1];
     var WF = {}, kk; for (kk in W) if (kk !== 'しだれ') WF[kk] = W[kk];            // フィナーレは しだれ以外(さいごに しだれを 1つ)
@@ -1376,12 +1534,39 @@
         if (r() < 0.7) shell(tb + 0.1 + r() * 0.25, null, { fin: 1, x: xAt(1 - u + (r() - 0.5) * 0.2), s: lerp(0.55, 1, r()) });
       }
     }
+    // 2026-12-19 長い花火大会(ノブさん「花火がメイン。ずっと見ていられるように、どんどん打ち上げて」)
+    //   場面を くり返す: 一発ずつの大玉 → 左右の連発 → しだれ → 形もの(輪・ハート) → 小さなスターマイン → ひと休み。さいごは 大きなフィナーレ
+    function genLong() {
+      var fl = 16, fEnd = dur - 6.5, fS = fEnd - 6.5 - fl, t = 3.2, sc = 0, j;
+      var SCN = ['ippatsu', 'renpatsu', 'shidare', 'katachi', 'renpatsu', 'mine'];
+      while (t < fS - 3) {
+        var nm = SCN[sc % SCN.length], len = { ippatsu: 34, renpatsu: 42, shidare: 30, katachi: 26, mine: 14 }[nm] * lerp(0.85, 1.15, r()), end = Math.min(t + len, fS - 1.5);
+        if (nm === 'mine' && t + 11 > fS - 1) nm = 'renpatsu';                     // フィナーレの すぐ前は 小さなスターマインに しない(重なる)
+        if (nm === 'ippatsu') { while (t < end) { shell(t, null, { s: lerp(0.8, 1, r()), x: xAt(0.2 + r() * 0.6) }); t += lerp(2.6, 4.0, r()); } }
+        else if (nm === 'renpatsu') {
+          while (t < end) {
+            var g = r() < 0.5 ? 3 : 2;
+            for (j = 0; j < g; j++) shell(t + j * (0.25 + r() * 0.5), null, { x: xAt((j + r() * 0.6) / g), s: lerp(0.55, 0.95, r()) });
+            t += lerp(2.0, 3.2, r());
+          }
+        } else if (nm === 'shidare') {
+          while (t < end) { shell(t, 'しだれ', { x: xAt(0.15 + r() * 0.7), s: lerp(0.75, 1, r()) }); if (r() < 0.5) shell(t + 0.6, 'ぱちぱち', { x: xAt(r()), s: lerp(0.5, 0.8, r()) }); t += lerp(2.4, 3.6, r()); }
+        } else if (nm === 'katachi') {
+          var KK = kind === 'special' || xmas ? ['ハート', '輪', 'ハート', '二重'] : ['輪', '二重', 'ハート', 'きく'];
+          while (t < end) { shell(t, KK[Math.floor(r() * KK.length)], { x: xAt(0.2 + r() * 0.6), s: lerp(0.7, 1, r()) }); if (r() < 0.6) shell(t + 0.4 + r() * 0.5, null, { x: xAt(r()), s: lerp(0.5, 0.8, r()) }); t += lerp(2.4, 3.4, r()); }
+        } else { finale(t, 9, 6, false); t += 11; }
+        t += lerp(2.5, 4.5, r()); sc++;                              // ひと休み(つぎの場面へ)
+      }
+      ending(fS, fEnd, fl);
+      return shells;
+    }
     function ending(t0, fEnd, fl) {
       var N = Math.max(3, Math.round(4.2 * fl / 12.6));
       finale(t0, fl, N, false); crescendo(fEnd - 6, 6, 6);
       shell(fEnd - 1.0, 'しだれ', { x: xAt(0.5), s: 1 }); shell(fEnd, '二重', { x: xAt(0.5), s: 1 }); shell(fEnd + 0.1, 'きく', { x: xAt(0.15), s: 0.9 }); shell(fEnd + 0.1, 'きく', { x: xAt(0.85), s: 0.9 });
     }
     if (kind === 'finale') { var fe = dur - 6.5; ending(3, fe, Math.max(5, fe - 6.5 - 3)); return shells; }
+    if (dur >= 240 && kind !== 'finale') return genLong();
     if (nTest) { var kt = ['きく', 'ぼたん', 'しだれ', '二重'][Math.floor(r() * 4)]; shell(3, kt, { s: 1, x: xAt(0.5 + (r() - 0.5) * 0.3) }); return shells; }
     var fl = clamp(dur * 0.14, 11, 17), fEnd = dur - 6.5, fS = fEnd - 6.5 - fl, open = Math.min(dur * 0.26, 60), t = 3.2, g, j, zs, tmp, q;
     while (t < Math.min(open, fS - 3.5)) {                                         // 始まり: 1発ずつ(ほぼ まんなか)
@@ -1399,6 +1584,7 @@
   function fwSphere(i, n, phi) { var y = 1 - 2 * (i + 0.5) / n, rr = Math.sqrt(Math.max(0, 1 - y * y)), th = i * 2.399963 + phi; return [rr * Math.cos(th), y, rr * Math.sin(th)]; }
   // 1つの 玉から 光の粒を 出す(buf = 配列のたば)。three の座標: x, 上, -y
   function emitShell(B, sh, karui) {
+    if (sh.x2 && window.OBRA_HANABI) { try { if (window.OBRA_HANABI.emit(B, sh, karui, hxCtx())) return; } catch (e) { console.error('花火の粒', e); } }
     var r = mulberry(sh.seed), kk = karui ? 0.6 : 1, SZ = 1.35 * (0.45 + 0.55 * (sh.sz || 0.7)), nm = 0.75 + 0.35 * (sh.sz || 0.7), px = sh.cx, py = sh.cz, pz = -sh.cy, lx = sh.lx, ly = sh.lz, lz = -sh.ly, tb = sh.tb, i, d, n;
     function add(kd, vx, vy, vz, life, c, size, lag) { B.pos.push(px, py, pz); B.v.push(vx, vy, vz); B.a.push(tb, life, kd, lag || 0); B.c.push(c[0], c[1], c[2], size); }
     function tails(kd, vx, vy, vz, life, c, size, nT, step) { for (var q = 0; q < nT; q++) add(kd, vx, vy, vz, life, c, size * (1 - 0.72 * q / nT), q * step); }          // 光の粒に 流れ星のような しっぽをつける
@@ -1436,11 +1622,11 @@
   }
   function fwMatMake(shared, mir) {          // 花火の粒の材料(shared = 時計・大きさの uniform。願いの花火は 自分の shared を持つ 2026-12-19)
       var u = { uMir: { value: mir } }; for (var k in shared) u[k] = shared[k];
-      return new THREE.ShaderMaterial({
+      var mt = new THREE.ShaderMaterial({
         uniforms: u, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
         vertexShader: [
           'uniform float uT, uScale, uMinPx, uMaxPx, uMir, uWater, uFogN, uFogF;',
-          'attribute vec3 aV; attribute vec4 aA; attribute vec4 aC;',
+          'attribute vec3 aV; attribute vec4 aA; attribute vec4 aC; attribute vec4 aE;',
           'varying vec3 vCol; varying float vA; varying float vFog;',
           'void main(){',
           '  float kd = aA.z, tb = aA.x, life = aA.y, lag = aA.w, T = uT - lag, b = 0.0, gr = 1.0; vec3 p = position, col = aC.rgb;',
@@ -1452,22 +1638,32 @@
           '    float a = T - tb;',
           '    if (a > 0.0 && a < life) {',
           '      float k = 2.0, g = 3.0;',
-          '      if (kd > 6.5) { k = 2.2; g = 0.2; } else if (kd > 5.5) { k = 1.8; g = 1.1; } else if (kd > 4.5) { k = 2.4; g = 2.0; } else if (kd > 2.5) { k = 1.1; g = 2.3; }',
+          '      if (kd > 12.5) { k = 2.2; g = 7.0; } else if (kd > 11.5) { k = 1.6; g = 1.2; } else if (kd > 10.5) { k = 1.0; g = 2.6; } else if (kd > 9.5) { k = 2.0; g = 2.6; } else if (kd > 8.5) { k = 1.2; g = 9.0; } else if (kd > 7.5) { k = 0.45; g = 8.0; }',
+          '      else if (kd > 6.5) { k = 2.2; g = 0.2; } else if (kd > 5.5) { k = 1.8; g = 1.1; } else if (kd > 4.5) { k = 2.4; g = 2.0; } else if (kd > 2.5) { k = 1.1; g = 2.3; }',
           '      float d = (1.0 - exp(-k * a)) / k; p = position + aV * d; p.y -= 0.5 * g * a * a;',
+          '      if (kd > 11.5 && kd < 12.5) { p.x += sin(a * 9.0 + sd * 40.0) * a * 2.2; p.y += cos(a * 7.0 + sd * 33.0) * a * 1.6; p.z += sin(a * 8.0 + sd * 21.0) * a * 1.8; }',          // 蜂: くるくる
           '      float f = a / life; b = pow(1.0 - f, 2.0) * 1.3 + exp(-a * 8.0) * 1.5 * step(lag, 0.001);',
-          '      col = mix(vec3(1.0, 0.96, 0.88), aC.rgb, smoothstep(0.0, 0.35, a));',
+          '      vec3 cc = aC.rgb; if (aE.w > 0.0) { float ch = smoothstep(aE.w, aE.w + 0.12, a); cc = mix(aC.rgb, aE.rgb, ch); b += 0.6 * exp(-abs(a - aE.w) * 18.0) * step(lag, 0.001); }',          // 変化: 色が 変わる 瞬間に すこし 光る
+          '      col = mix(vec3(1.0, 0.96, 0.88), cc, smoothstep(0.0, 0.35, a));',
           '      if (kd > 4.5 && kd < 5.5) b = (0.4 + 2.0 * step(0.55, fract(a * 13.0 + sd * 37.0))) * step(0.7, a) * (1.0 - f);',
           '      if (kd > 2.5 && kd < 3.5) b *= 0.8 + 0.15 * sin(a * 9.0 + sd * 40.0);',
-          '      b *= exp(-lag * ((kd > 2.5 && kd < 3.5) ? 1.3 : 3.2));',
+          '      if (kd > 1.5 && kd < 2.5) b *= 0.88 + 0.12 * sin(a * 23.0 + sd * 60.0);',          // 星は すこし ゆらぐ(本物の 炎)
+          '      if (kd > 7.5 && kd < 8.5) b = (1.25 * pow(1.0 - f, 0.6) + exp(-a * 6.0) * 0.6) * (0.85 + 0.15 * sin(a * 31.0 + sd * 50.0));',          // 地上からの 彗星
+          '      if (kd > 8.5 && kd < 9.5) b = (0.45 + 1.1 * step(0.55, fract(a * 15.0 + sd * 31.0))) * (1.0 - f) * smoothstep(0.0, 0.08, a);',          // ナイアガラの 火の粉
+          '      if (kd > 9.5 && kd < 10.5) b = 1.7 * step(0.6, fract(a * 6.5 + sd * 13.0)) * (1.0 - 0.6 * f) * smoothstep(0.25, 0.5, a) + exp(-a * 7.0) * 1.2;',          // 点滅
+          '      if (kd > 10.5 && kd < 11.5) b *= lag < 0.001 ? 0.6 + 0.9 * step(0.62, fract(a * 11.0 + sd * 23.0)) : 0.8 + 0.25 * sin(a * 17.0 + lag * 90.0 + sd * 30.0);',          // 冠: 先は きらきら・尾は つながって 光る
+          '      if (kd > 12.5) b *= 1.1;',
+          '      b *= exp(-lag * ((kd > 2.5 && kd < 3.5) || (kd > 10.5 && kd < 11.5) ? 1.3 : (kd > 7.5 && kd < 8.5 ? 2.2 : 3.2)));',
           '      gr = (0.4 + 0.6 * smoothstep(0.0, 0.7, a)) * (1.0 - 0.5 * f); b *= (0.45 + 0.55 * smoothstep(0.0, 0.6, a)) * (1.0 - 0.45 * smoothstep(0.65, 1.0, f));',
-          '      if (kd > 6.5) { b = 1.3 * (1.0 - smoothstep(0.6, 1.0, f)) * (0.78 + 0.22 * sin(a * 11.0 + sd * 50.0)) + exp(-a * 5.0) * 0.8; gr = 0.85; col = mix(vec3(1.0, 0.98, 0.92), aC.rgb, smoothstep(0.1, 0.8, a)); }',          // 文字の粒(願いの花火): ゆっくり 広がって 字の形で とまり、ちらちら光って 消える
+          '      if (kd > 13.5) { p = position + vec3(0.0, a * 0.7, 0.0); b = (0.13 * exp(-a * 3.2) + 0.035 * (1.0 - f) * (1.0 - f)) / aC.w; gr = 1.0; col = aC.rgb; }',          // 煙の明かり: 開いた玉の まわりの 煙が 光る
+          '      if (kd > 6.5 && kd < 7.5) { b = 1.3 * (1.0 - smoothstep(0.6, 1.0, f)) * (0.78 + 0.22 * sin(a * 11.0 + sd * 50.0)) + exp(-a * 5.0) * 0.8; gr = 0.85; col = mix(vec3(1.0, 0.98, 0.92), aC.rgb, smoothstep(0.1, 0.8, a)); }',          // 文字の粒(願いの花火): ゆっくり 広がって 字の形で とまり、ちらちら光って 消える
           '    }',
           '  }',
           '  if (b <= 0.001) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; vA = 0.0; vCol = vec3(0.0); vFog = 0.0; return; }',
           '  if (uMir > 0.5) { p.y = uWater - (p.y - uWater) * 0.34; b *= 0.42; }',          // 水に うつる(たてに ちぢめて 海底の下に 入らないように)
           '  vec4 mv = modelViewMatrix * vec4(p, 1.0); float d2 = max(-mv.z, 0.1);',
           '  float px = aC.w * uScale / d2;',
-          '  gl_PointSize = clamp(px * 2.6 * gr * (0.7 + 0.35 * b), uMinPx, uMaxPx);',
+          '  gl_PointSize = clamp(px * 2.6 * gr * (0.7 + 0.35 * b), uMinPx, kd > 13.5 ? uMaxPx * 24.0 : uMaxPx);',
           '  vCol = col * b * aC.w; vA = 1.0; vFog = smoothstep(uFogN, uFogF, d2) * 0.3;',
           '  gl_Position = projectionMatrix * mv;',
           '}'].join('\n'),
@@ -1481,65 +1677,106 @@
           '  c = mix(c, uFogC * (core + halo), vFog);',
           '  gl_FragColor = vec4(c * vA, 1.0);',
           '}'].join('\n')
-      });
+      }); mt.defaultAttributeValues.aE = [0, 0, 0, 0]; return mt;          // 色の変わる 情報が ない形(願いの花火)は 0
   }
   function fwGatherNow() { var now = Date.now(), sl = slotsAround(now); for (var i = 0; i < sl.length; i++) { var q = sl[i]; if (now >= q.start - 480e3 && now < q.start + q.dur * 1000 + 240e3) return q; } return null; }
-  function fwClear() { if (!FW.loaded) return; FW.loaded.chunks.forEach(function (c) { FW.root.remove(c.o); FW.root.remove(c.m); c.o.geometry.dispose(); }); FW.loaded = null; FW.ptr = 0; }
+  function fwClear() { if (!FW.loaded) return; FW.loaded.chunks.forEach(fwChunkDrop); FW.loaded = null; FW.ptr = 0; FW.lp = 0; }
   function fwLoad(slot, shells) {
     fwClear(); if (!FW.MAT) makeFwMats(); if (!FW.root) { FW.root = new THREE.Group(); FW.root.name = '花火'; H.scene.add(FW.root); }
     if (!FW.fl) { try { makeFlash(); } catch (e) { console.error('花火の光', e); } }
     var buckets = {}, BW = 12;
     shells.forEach(function (sh) { var k = Math.floor(sh.tb / BW); (buckets[k] = buckets[k] || []).push(sh); });
     var chunks = [];
+    // 2026-12-19 光の粒は「少し先(20秒)まで」だけ作り、終わった分は すてる(20分の花火でも スマホの記憶を使いすぎない)
     Object.keys(buckets).forEach(function (k) {
-      var B = { pos: [], v: [], a: [], c: [] }, t0 = 1e9, t1 = -1e9;
-      buckets[k].forEach(function (sh) { emitShell(B, sh, KARUI); t0 = Math.min(t0, sh.tb - sh.rise); t1 = Math.max(t1, sh.tb + 6.6); });
+      var t0 = 1e9, t1 = -1e9; buckets[k].forEach(function (sh) { t0 = Math.min(t0, sh.tb - sh.rise); t1 = Math.max(t1, sh.tb + 7.6 + (sh.span || 0)); });
+      chunks.push({ sh: buckets[k], o: null, m: null, t0: t0, t1: t1, n: 0 });
+    });
+    chunks.sort(function (a, b) { return a.t0 - b.t0; });
+    shells.sort(function (a, b) { return a.tb - b.tb; });
+    FW.loaded = { slot: slot, shells: shells, chunks: chunks, start: slot.start, dur: slot.dur }; FW.ptr = 0; FW.lp = 0;
+  }
+  function fwChunkMake(ch) {
+      var B = { pos: [], v: [], a: [], c: [], e: [] };
+      ch.sh.forEach(function (sh) { emitShell(B, sh, KARUI); var ne = B.pos.length / 3 * 4; while (B.e.length < ne) B.e.push(0, 0, 0, 0); });          // 色の変わらない粒は 0
       var g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(B.pos, 3)); g.setAttribute('aV', new THREE.Float32BufferAttribute(B.v, 3));
-      g.setAttribute('aA', new THREE.Float32BufferAttribute(B.a, 4)); g.setAttribute('aC', new THREE.Float32BufferAttribute(B.c, 4));
+      g.setAttribute('aA', new THREE.Float32BufferAttribute(B.a, 4)); g.setAttribute('aC', new THREE.Float32BufferAttribute(B.c, 4)); g.setAttribute('aE', new THREE.Float32BufferAttribute(B.e, 4));
       g.boundingSphere = new THREE.Sphere(new THREE.Vector3(40, 60, 640), 600);
       var o = new THREE.Points(g, FW.MAT), m = new THREE.Points(g, FW.MATM); o.frustumCulled = false; m.frustumCulled = false; o.renderOrder = 6; m.renderOrder = 4; o.visible = false; m.visible = false; o.name = '花火'; m.name = '花火(水に うつる)';
-      FW.root.add(o); FW.root.add(m); chunks.push({ o: o, m: m, t0: t0, t1: t1, n: B.pos.length / 3 });
-    });
-    shells.sort(function (a, b) { return a.tb - b.tb; });
-    FW.loaded = { slot: slot, shells: shells, chunks: chunks, start: slot.start, dur: slot.dur }; FW.ptr = 0;
+      FW.root.add(o); FW.root.add(m); ch.o = o; ch.m = m; ch.n = B.pos.length / 3;
   }
+  function fwChunkDrop(ch) { if (!ch.o) return; FW.root.remove(ch.o); FW.root.remove(ch.m); ch.o.geometry.dispose(); ch.o = ch.m = null; }
   function fwTime() { return FW.pin !== null ? FW.pin : (FW.loaded ? (Date.now() - FW.loaded.start) / 1000 : -99); }
   // ---- 音(「音をつける」を おしたあとだけ) ----
   function otoShare(on) { try { localStorage.setItem('obraOto', on ? '1' : '0'); } catch (e) {} try { window.dispatchEvent(new CustomEvent('obra-oto', { detail: { on: on } })); } catch (e) {} }   // 2026-12-19 島じゅうの「音あり/なし」(記念撮影の掛け声も これに したがう)
   function fwAudioOn() {
     if (!FW.ctx) { var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false; FW.ctx = new AC(); var n = FW.ctx.sampleRate * 1.2, buf = FW.ctx.createBuffer(1, n, FW.ctx.sampleRate), d = buf.getChannelData(0); for (var i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; FW.noise = buf; }
     try { FW.ctx.resume(); } catch (e) { }
+    fwOtoLoad();
     return true;
   }
-  function fwBoom(vol, big) {
-    var c = FW.ctx; if (!c || c.state === 'closed') return; var t = c.currentTime, src = c.createBufferSource(), lp = c.createBiquadFilter(), g = c.createGain();
+  // 2026-12-19 ノブさん「花火の音が全然よくない。パチパチの所も 変な機械音。イレブンラボで作って」
+  //   → イレブンラボの効果音で作った 本物らしい音(sozai/hanabi_oto)。「音をつける」を押したときだけ 読みこむ。読めるまでは 前の音(パチパチなし)
+  var OTO = { buf: {}, busy: 0, asked: false };
+  function fwOtoLoad() {
+    if (OTO.asked || !FW.ctx || !window.fetch) return; OTO.asked = true;
+    ['don1', 'don2', 'don3', 'pachi', 'tooku'].forEach(function (nm) {
+      fetch('hanabi_oto/' + nm + '.mp3').then(function (r) { if (!r.ok) throw new Error(nm); return r.arrayBuffer(); }).then(function (ab) {
+        var ok = function (b) { OTO.buf[nm] = b; }, ng = function (e) { console.warn('花火の音', nm, e); };
+        try { var pr = FW.ctx.decodeAudioData(ab, ok, ng); if (pr && pr.then) pr.then(ok, ng); } catch (e) { ng(e); }   // 古い Safari は 返事が コールバックだけ
+      }).catch(function (e) { console.warn('花火の音', e); });
+    });
+  }
+  function fwPlay(nm, vol, rate, cut, at) {
+    var c = FW.ctx, b = OTO.buf[nm]; if (!c || !b || OTO.busy > 10) return false;   // 重なりすぎると スマホが ざらつくので 10こまで
+    var src = c.createBufferSource(), lp = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime + (at || 0);
+    src.buffer = b; src.playbackRate.value = rate; lp.type = 'lowpass'; lp.frequency.value = cut; g.gain.value = vol;
+    src.connect(lp); lp.connect(g); g.connect(c.destination); OTO.busy++; src.onended = function () { OTO.busy--; };
+    src.start(t); return true;
+  }
+  function fwBoom(vol, big, ty, dist) {
+    var c = FW.ctx; if (!c || c.state === 'closed') return;
+    if (OTO.buf.don1) {
+      var far = clamp((dist - 150) / 500, 0, 1), cut = lerp(16000, 2200, far), rr = 0.9 + Math.random() * 0.18;
+      var nm = far > 0.75 && OTO.buf.tooku && Math.random() < 0.5 ? 'tooku' : (big ? (Math.random() < 0.6 ? 'don1' : 'don2') : (Math.random() < 0.55 ? 'don3' : 'don2'));
+      fwPlay(nm, vol * 2.2, big ? rr * 0.92 : rr, cut, 0);
+      var pk = ty === 'ぱちぱち' ? 1 : (ty === 'しだれ' ? 0.55 : (Math.random() < 0.25 ? 0.4 : 0));   // パチパチの玉・しだれ・ときどき ほかの玉にも
+      if (pk && OTO.buf.pachi) fwPlay('pachi', vol * 1.6 * pk, ty === 'しだれ' ? 0.8 : 0.95 + Math.random() * 0.15, lerp(14000, 4000, far), 0.55 + Math.random() * 0.35);
+      return;
+    }
+    var t = c.currentTime, src = c.createBufferSource(), lp = c.createBiquadFilter(), g = c.createGain();
     src.buffer = FW.noise; lp.type = 'lowpass'; lp.frequency.value = big ? 260 : 380; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t + 0.025); g.gain.exponentialRampToValueAtTime(0.0001, t + (big ? 1.1 : 0.8));
     src.connect(lp); lp.connect(g); g.connect(c.destination); src.start(t); src.stop(t + 1.2);
     var o = c.createOscillator(), og = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(95, t); o.frequency.exponentialRampToValueAtTime(34, t + 0.5); og.gain.setValueAtTime(0.0001, t); og.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol * 0.8), t + 0.03); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.7);
     o.connect(og); og.connect(c.destination); o.start(t); o.stop(t + 0.8);
-    for (var k = 0; k < 7; k++) {          // ぱちぱち(高い音の 小さな粒)
-      var s2 = c.createBufferSource(), hp = c.createBiquadFilter(), g2 = c.createGain(), t2 = t + 0.18 + k * 0.07 + Math.random() * 0.1; s2.buffer = FW.noise; hp.type = 'highpass'; hp.frequency.value = 2600 + Math.random() * 2500;
-      g2.gain.setValueAtTime(0.0001, t2); g2.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol * 0.2), t2 + 0.004); g2.gain.exponentialRampToValueAtTime(0.0001, t2 + 0.07);
-      s2.connect(hp); hp.connect(g2); g2.connect(c.destination); s2.start(t2, Math.random() * 0.8); s2.stop(t2 + 0.1);
-    }
   }
   function fwSoundTick(T) {
     if (!FW.loaded) return; var sh = FW.loaded.shells, cp = H.camera.position, vol = CFG['花火']['音']['大きさ'], sp = CFG['花火']['音']['音のとどく速さ(m/s)'];
     while (FW.ptr < sh.length && sh[FW.ptr].tb <= T) {
       var s = sh[FW.ptr++]; if (!FW.sound || !FW.ctx || T - s.tb > 1.2) continue;
-      var dist = Math.hypot(cp.x - s.cx, cp.y - s.cz, cp.z + s.cy), delay = dist / sp, v = vol * clamp(70 / Math.max(40, dist), 0.12, 0.7);
-      (function (v2, big) { setTimeout(function () { if (FW.sound) fwBoom(v2, big); }, Math.max(0, delay * 1000 - (T - s.tb) * 1000)); })(v, s.type === '二重' || s.type === 'きく');
+      if (s.snd === 'none') continue;
+      var dist = Math.hypot(cp.x - s.cx, cp.y - s.cz, cp.z + s.cy), delay = dist / sp, v = vol * clamp(70 / Math.max(40, dist), 0.12, 0.7), wait = Math.max(0, delay * 1000 - (T - s.tb) * 1000);
+      if (s.snd === 'taki') {          // ナイアガラ: ぱちぱちを 流れている間 くり返す
+        for (var kq = 0; kq * 1.7 < (s.span || 20); kq++) (function (w) { setTimeout(function () { if (FW.sound && OTO.buf.pachi) fwPlay('pachi', v * 1.3, 0.78 + Math.random() * 0.2, 7000, Math.random() * 0.3); }, w); })(wait + kq * 1700);
+        continue;
+      }
+      if (s.snd === 'small') v *= 0.45; else if (s.snd === 'rai') v *= 1.5; else if (s.snd === 'sanjaku') { v *= 2.2; (function (v3, ds) { setTimeout(function () { if (FW.sound) fwBoom(v3, true, 'しだれ', ds); }, wait + 140); })(v * 0.8, dist); }
+      (function (v2, big, ty, ds) { setTimeout(function () { if (FW.sound) fwBoom(v2, big, ty, ds); }, wait); })(v, s.snd ? (s.snd === 'big' || s.snd === 'rai' || s.snd === 'sanjaku' || (s.sz || 0) > 0.9) : (s.type === '二重' || s.type === 'きく' || (s.sz || 0) > 0.85), s.sty || s.type, dist);
     }
   }
   // ---- 時刻の 文字 ----
   function fmtLeft(ms) { var s = Math.max(0, Math.round(ms / 1000)), m = Math.floor(s / 60), h = Math.floor(m / 60); if (h >= 1) return h + '時間' + pad2(m % 60) + '分'; if (m >= 1) return m + '分' + pad2(s % 60) + '秒'; return s + '秒'; }
   function dayWord(slot, now) { var a = jstParts(slot.start), b = jstParts(now); if (a.d === b.d && a.m === b.m) return '今日'; var c = jstParts(now + 86400e3); if (a.d === c.d && a.m === c.m) return '明日'; return a.m + '/' + a.d; }
+  // 2026-12-20 いま 何の景(テーマ)か
+  function fwScene() { var L = FW.loaded, sc = L && L.shells && L.shells.scenes; if (!sc) return null; var T = fwTime(); for (var i = 0; i < sc.length; i++) if (T >= sc[i].t0 - 0.5 && T < sc[i].t1 - 0.5) return sc[i]; return null; }
   function fwText(now) {
-    var F = CFG['花火'];
-    if (FW.test && now < FW.test.start + FW.test.dur * 1000) return { l1: FW.test.name, l2: 'いま ' + FW.test.name + 'の 花火!', l3: '本番は 毎晩 ' + F['毎晩']['時'] + ' ・ 土曜は ' + F['土曜']['時'] + ' も', short: '🎆 ' + FW.test.name + '中…' };
+    var F = CFG['花火'], sc = fwScene(), scT = sc ? (sc.label || '第' + sc.no + '景「' + sc.name + '」') : '';
+    if (FW.test && now < FW.test.start + FW.test.dur * 1000) return FW.test.mine
+      ? { l1: '自分だけの花火', l2: sc ? scT : 'のこり ' + fmtLeft(FW.test.start + FW.test.dur * 1000 - now) + '(あなたの画面だけ)', l3: sc ? 'のこり ' + fmtLeft(FW.test.start + FW.test.dur * 1000 - now) + '(あなたの画面だけ)' : 'みんなで見る花火は 毎晩 ' + F['毎晩']['時'] + 'から', short: '🎆 ' + (sc ? scT + ' ・ ' : '自分だけの花火大会 ・ ') + 'のこり ' + fmtLeft(FW.test.start + FW.test.dur * 1000 - now) }
+      : { l1: FW.test.name, l2: 'いま ' + FW.test.name + 'の 花火!', l3: '本番は 毎晩 ' + F['毎晩']['時'] + ' ・ 土曜は ' + F['土曜']['時'] + ' も', short: '🎆 ' + FW.test.name + '中…' };
     var st = showState(now);
-    if (st.cur) return { l1: 'うちあげ中!', l2: st.cur.name + ' ・ のこり ' + fmtLeft(st.cur.start + st.cur.dur * 1000 - now), l3: '夜にして ごらんください', short: '🎆 花火 うちあげ中! のこり ' + fmtLeft(st.cur.start + st.cur.dur * 1000 - now), live: true };
+    if (st.cur) return { l1: 'うちあげ中!', l2: sc ? scT : st.cur.name + ' ・ のこり ' + fmtLeft(st.cur.start + st.cur.dur * 1000 - now), l3: sc ? st.cur.name + ' ・ のこり ' + fmtLeft(st.cur.start + st.cur.dur * 1000 - now) : '夜にして ごらんください', short: '🎆 ' + (sc ? scT : '花火 うちあげ中!') + ' のこり ' + fmtLeft(st.cur.start + st.cur.dur * 1000 - now), live: true };
     var n = st.nxt; if (!n) return { l1: '—', l2: '', l3: '', short: '' };
     return { l1: n.hhmm, l2: dayWord(n, now) + ' ・ あと ' + fmtLeft(n.start - now), l3: '毎晩 ' + F['毎晩']['時'] + ' ・ 土曜は ' + F['土曜']['時'] + ' も ・ ' + n.name, short: '🎆 つぎの花火 ' + (dayWord(n, now) === '今日' ? '' : dayWord(n, now) + ' ') + n.hhmm + ' (あと ' + fmtLeft(n.start - now) + ')' };
   }
@@ -1549,12 +1786,21 @@
     el.innerHTML = '<div id="hfwT"></div><div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"></div>';
     var row = el.lastChild;
     function mk(id, txt) { var b = document.createElement('button'); b.type = 'button'; b.id = id; b.textContent = txt; b.setAttribute('style', 'font:inherit;color:#fff1da;background:rgba(255,207,112,.18);border:1px solid rgba(255,207,112,.5);border-radius:10px;padding:4px 9px;min-height:30px;cursor:pointer'); row.appendChild(b); return b; }
-    var bt = mk('hfwTest', '🎆 ためし打ち'), bs = mk('hfwSnd', '🔇 音をつける'), bn = mk('hfwNight', '🌙 夜にして見る');
-    bt.addEventListener('click', function () { fwStartTest(); });
+    var bt = mk('hfwTest', '🎆 いま見る(自分だけ)'), bs = mk('hfwSnd', '🔇 音をつける'), bn = mk('hfwNight', '🌙 夜にして見る');
+    bt.addEventListener('click', function () { if (FW.test && FW.test.mine && Date.now() < FW.test.start + FW.test.dur * 1000) fwStopMine(); else fwStartMine(); });
     bs.addEventListener('click', function () { if (!FW.sound) { if (fwAudioOn()) { FW.sound = true; bs.textContent = '🔊 音を消す'; } } else { FW.sound = false; bs.textContent = '🔇 音をつける'; } otoShare(FW.sound); });
     bn.addEventListener('click', function () { if (window.__obra && __obra.setTime) __obra.setTime('night'); });
     document.body.appendChild(el); FW.panel = el;
   }
+  // 2026-12-19 ノブさん「8時まで待てない人もいる。見ようと思えば いつでも見られるように。ただし みんなで一緒に見られるのは 8時から。
+  //   それ以外は 自分の画面の中だけ(ほかの人と共有しない)」→「いま見る(自分だけ)」= 10分の花火大会。浜にいる間は 終わっても 次が続く
+  function fwStartMine() {
+    var now = Date.now(), st = showState(now); if (st.cur) return;
+    var M = CFG['花火']['自分だけ'] || { '秒': 600 }, slot = { id: 'mine' + now, kind: 'test', mine: true, start: now, dur: /[?&]hanabi=full/.test(location.search) ? CFG['花火']['毎晩']['秒'] : M['秒'], name: '自分だけの花火大会' };          // ?hanabi=full = 20の景を 全部
+    FW.test = slot; FW.pin = null; FW.mineAuto = true; fwLoad(slot, genShow(hashStr(slot.id), slot.dur, 'nightly', 0, new Date(now + 9 * 3600e3).getUTCMonth() === 11));
+    if (window.__obra && __obra.state && __obra.state().time !== 'night' && __obra.setTime) __obra.setTime('night');
+  }
+  function fwStopMine() { FW.mineAuto = false; if (FW.test && FW.test.mine) { FW.test = null; fwClear(); } }
   function fwStartTest(mode) {          // 1回目: ふつうの 大きい1発 / 2回目: フィナーレ(スターマイン)
     var now = Date.now(), st = showState(now); if (st.cur) return;
     var fin = mode === 'finale' || (mode !== 'one' && !!FW.nextFin), F = CFG['花火'][fin ? 'フィナーレを見る' : 'ためし打ち'];
@@ -1584,15 +1830,24 @@
     var fa = 0, dm = 0, dc = null, n = 0, i, sh, k;
     if (L && live && FW.fl) {
       var U6 = FW.fl.U, act = [];
-      for (i = 0; i < L.shells.length; i++) { sh = L.shells[i]; if (sh.tb > T) break; k = T - sh.tb; if (k > 2.6) continue; act.push([Math.exp(-k / 0.75) * (0.45 + 0.55 * (sh.sz || 0.7)) * Math.min(1, k * 14 + 0.25), sh]); }
+      while (FW.lp < L.shells.length && T - L.shells[FW.lp].tb > 3) FW.lp++;
+      for (i = FW.lp || 0; i < L.shells.length; i++) { sh = L.shells[i]; if (sh.tb > T) break; k = T - sh.tb; if (k > 2.6) continue; act.push([Math.exp(-k / (sh.type === 'sanjaku' ? 1.6 : 0.75)) * (0.45 + 0.55 * (sh.sz || 0.7)) * Math.min(1, k * 14 + 0.25) * (sh.type === 'sanjaku' ? 3 : 1), sh]); }
       act.sort(function (a, b) { return b[0] - a[0]; });
       for (i = 0; i < 6; i++) {
         var a = act[i], Lv = U6.uL.value[i], Cv = U6.uC.value[i];
-        if (a) { sh = a[1]; Lv.set(sh.cx, -sh.cy, 70 + 50 * (sh.sz || 0.7), 0.34 * a[0]); Cv.set(sh.c1[0] * 0.85 + 0.15, sh.c1[1] * 0.85 + 0.15, sh.c1[2] * 0.85 + 0.15); fa += a[0]; if (a[0] > dm) { dm = a[0]; dc = sh.c1; } n++; }
+        if (a) { sh = a[1]; var SJ = sh.type === 'sanjaku'; Lv.set(sh.cx, -sh.cy, SJ ? 240 : 70 + 50 * (sh.sz || 0.7), (SJ ? 0.22 : 0.34) * a[0]); Cv.set(sh.c1[0] * 0.85 + 0.15, sh.c1[1] * 0.85 + 0.15, sh.c1[2] * 0.85 + 0.15); fa += a[0]; if (a[0] > dm) { dm = a[0]; dc = sh.c1; } n++; }
         else Lv.w = 0;
       }
     }
     var on = fa > 0.01; if (FW.fl) FW.fl.mesh.visible = on;
+    // 2026-12-20 三尺玉: 画面ぜんたいが 金色に 明るくなる(ひらいた 瞬間が いちばん 明るく、ゆっくり もどる)
+    var sjF = 0;
+    if (L && live) { if (L.sj === undefined) { L.sj = null; for (i = L.shells.length - 1; i >= 0; i--) if (L.shells[i].type === 'sanjaku') { L.sj = L.shells[i]; break; } }
+      if (L.sj) { k = T - L.sj.tb; if (k > 0 && k < 14) sjF = Math.min(1, k * 8) * (0.62 * Math.exp(-k / 0.9) + 0.22 * Math.exp(-k / 4.5)); } }
+    if (sjF > 0.004 || FW.sjOn) {
+      if (!FW.sjEl) { var fe = document.createElement('div'); fe.id = 'hamabeSanjaku'; fe.setAttribute('style', 'position:fixed;inset:0;pointer-events:none;z-index:2;opacity:0;mix-blend-mode:screen;background:radial-gradient(ellipse at 50% 22%,rgba(255,246,222,1) 0%,rgba(255,214,140,.85) 38%,rgba(255,170,80,.45) 80%,rgba(255,150,60,.3) 100%)'); document.body.appendChild(fe); FW.sjEl = fe; }
+      FW.sjEl.style.opacity = sjF.toFixed(3); FW.sjOn = sjF > 0.004;
+    }
     var wd = FW.wood; if (wd) {
       if (on) {
         var q = Math.min(1, fa) * 0.16, m = Math.max(dc[0], dc[1], dc[2]) || 1;            // いちばん 強い玉の 色を ほんのり(温かい木の色が 主。灰色に ならない)
@@ -1608,19 +1863,34 @@
     if (FW.loaded) {
       var vis = NIGHT >= 0.25;
       if (U && FW.U) { FW.U.uT.value = T; }
-      FW.loaded.chunks.forEach(function (c) { var on = vis && T > c.t0 - 0.5 && T < c.t1; c.o.visible = on; c.m.visible = on; });
+      var made = 0;
+      FW.loaded.chunks.forEach(function (c) {
+        if (c.t1 < T - 1) { fwChunkDrop(c); return; }                                  // 終わった分は すてる
+        if (!c.o && c.t0 < T + 20 && made < 1) { fwChunkMake(c); made++; }              // 少し先の分を 1コマに1つずつ 作る
+        if (c.o) { var on = vis && T > c.t0 - 0.5 && T < c.t1; c.o.visible = on; c.m.visible = on; }
+      });
       fwSoundTick(T);
       if (FW.pin === null && T > FW.loaded.dur + 7) { fwClear(); }
     }
     try { fwLight(dt, T, now); } catch (e) { }
     if (FW.tAcc > 0.5) {         // 0.5秒ごと: ショーの 切りかえ・ぱねる・掲示板
       FW.tAcc = 0;
+      var st0 = showState(now), soon = st0.cur || (st0.nxt && st0.nxt.start - now < 14000);
+      if (soon && FW.test && FW.test.mine) { FW.test = null; FW.mineAuto = false; fwClear(); }          // みんなの花火が 始まる → 自分だけの花火は おしまい
+      if (FW.pin === null && FW.mineAuto && !soon && FW.loaded && FW.loaded.slot.mine && now > FW.loaded.start + FW.loaded.dur * 1000 + 3000) {
+        var cpp = H.camera.position; if (Math.hypot(cpp.x - 40, -cpp.z + 560) < 400) fwStartMine(); else FW.mineAuto = false;   // 浜にいる間は つぎの花火大会へ
+      }
+      if (st0.cur && FW.autoNight !== st0.cur.id) {                                                    // みんなの花火の時間: 浜の近くの人は 夜にする(1回だけ)
+        var cpn = H.camera.position; if (Math.hypot(cpn.x - 40, -cpn.z + 560) < 400) { FW.autoNight = st0.cur.id; if (window.__obra && __obra.state && __obra.state().time !== 'night' && __obra.setTime) { __obra.setTime('night'); if (H.hint) H.hint('🎆 みんなの花火が始まりました'); } }
+      }
       if (FW.pin === null && !(FW.loaded && FW.loaded.slot.kind === 'test' && now < FW.loaded.start + FW.loaded.dur * 1000 + 7000)) {
-        var st = showState(now), want = st.cur || (st.nxt && st.nxt.start - now < 14000 ? st.nxt : null);
+        var st = st0, want = st.cur || (st.nxt && st.nxt.start - now < 14000 ? st.nxt : null);
         if (want && (!FW.loaded || FW.loaded.slot.id !== want.id)) fwLoad(want, genShow(hashStr(want.id), want.dur, want.kind, 0, want.xmas));
       }
       if (FW.U && U) { H.renderer.getDrawingBufferSize(tmpV || (tmpV = new THREE.Vector2())); FW.U.uScale.value = tmpV.y / (2 * Math.tan(H.camera.fov * Math.PI / 360)); var pr = H.renderer.getPixelRatio(); FW.U.uMinPx.value = 1.6 * pr; FW.U.uMaxPx.value = 14 * pr; var f = H.scene.fog; if (f && f.color) { FW.U.uFogC.value.copy(f.color); FW.U.uFogN.value = f.near; FW.U.uFogF.value = f.far; } }
       var cp = H.camera.position, dv = Math.hypot(cp.x - 40, -cp.z + 560), near = dv < 140, tx = fwText(now);
+      var scn = FW.loaded && NIGHT >= 0.25 ? fwScene() : null;          // 景が かわったら 名前と ひとことを 少しだけ 出す
+      if (scn && FW.lastSc !== FW.loaded.slot.id + scn.no) { FW.lastSc = FW.loaded.slot.id + scn.no; if (near && H.hint && !document.body.classList.contains('photo') && !/[?&]satsuei=1/.test(location.search)) H.hint('🎆 ' + (scn.label || '第' + scn.no + '景「' + scn.name + '」') + ' ── ' + scn.sub); }
       if (near) { var key = tx.l1 + '|' + tx.l2; if (key !== FW.lastBoard) { FW.lastBoard = key; FW.nb = (FW.nb || 0) + 1; drawBoard(tx.l1, tx.l2, tx.l3); } }
       if (FW.nextFin && now - FW.nextT > 120e3) FW.nextFin = false;
       if (AUD) { var gw = FW.gForce ? 1 : (FW.test && now < FW.test.start + FW.test.dur * 1000 + 4000 ? 1 : fwGatherNow()); AUD.visible = !!gw && NIGHT >= 0.25; }
@@ -1630,8 +1900,9 @@
         if (show) {
           document.getElementById('hfwT').textContent = tx.short;
           var testing = !!(FW.test && now < FW.test.start + FW.test.dur * 1000), live = !!tx.live;
+          var mineOn = testing && FW.test.mine;
           document.getElementById('hfwTest').style.display = live ? 'none' : '';
-          document.getElementById('hfwTest').textContent = FW.nextFin ? '✨ フィナーレを見る' : '🎆 ためし打ち'; document.getElementById('hfwTest').disabled = testing; document.getElementById('hfwTest').style.opacity = testing ? 0.5 : 1;
+          document.getElementById('hfwTest').textContent = mineOn ? '⏹ 自分だけの花火を やめる' : '🎆 いま見る(自分だけ)'; document.getElementById('hfwTest').disabled = testing && !mineOn; document.getElementById('hfwTest').style.opacity = testing && !mineOn ? 0.5 : 1;
           var isNight = window.__obra && __obra.state && __obra.state().time === 'night';
           document.getElementById('hfwNight').style.display = isNight ? 'none' : '';
         }
@@ -1686,7 +1957,7 @@
   window.OBRA_PLUGINS = window.OBRA_PLUGINS || [];
   if (!OFF) window.OBRA_PLUGINS.push(P);
   window.OBRA_hamabe = function () {
-    S.fw = { state: function () { return showState(Date.now()); }, text: function () { return fwText(Date.now()); }, test: fwStartTest, pin: function (t) { FW.pin = t; FW.skySnap = true; }, loaded: function () { return FW.loaded ? { id: FW.loaded.slot.id, n: FW.loaded.shells.length, shells: FW.loaded.shells.map(function (q) { return [q.tb, q.type, q.cx, q.cy, q.cz]; }), chunks: FW.loaded.chunks.map(function (c) { return [c.t0, c.t1, c.n, c.o.visible]; }) } : null; },
+    S.fw = { state: function () { return showState(Date.now()); }, text: function () { return fwText(Date.now()); }, test: fwStartTest, mine: fwStartMine, stopMine: fwStopMine, oto: function () { return Object.keys(OTO.buf); }, pin: function (t) { FW.pin = t; FW.skySnap = true; }, loaded: function () { return FW.loaded ? { id: FW.loaded.slot.id, n: FW.loaded.shells.length, shells: FW.loaded.shells.map(function (q) { return [q.tb, q.type, q.cx, q.cy, q.cz]; }), chunks: FW.loaded.chunks.map(function (c) { return [c.t0, c.t1, c.n, !!(c.o && c.o.visible)]; }) } : null; },
       force: function (id) { FW.gForce = id || null; },
       board: function () { return [FW.nb || 0, FW.lastBoard, FW.tAcc]; },
       gather: function () { if (!READY || !CFG) return null; if (FW.gForce) return { id: FW.gForce, start: Date.now(), dur: 90, kind: 'test' }; var now = Date.now(), sl = slotsAround(now); for (var i = 0; i < sl.length; i++) { var q = sl[i]; if (now >= q.start - 480e3 && now < q.start + q.dur * 1000 + 240e3) return { id: q.id, start: q.start, dur: q.dur, kind: q.kind }; } return null; },

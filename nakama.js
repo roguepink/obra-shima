@@ -44,7 +44,10 @@
   var ui = {};
 
   // ---------- 端末に覚える(名前と見た目だけ。なくても動く) ----------
-  function load() { try { var o = JSON.parse(localStorage.getItem('obra_nakama') || 'null'); if (o && typeof o.n === 'string' && Array.isArray(o.l)) return { n: o.n, l: cleanL(A2 ? A2.encode(A2.decode(o.l)) : o.l.slice(0, 3)), on: o.on !== false }; } catch (e) {} return { n: '', l: A2 ? A2.encode(A2.omakase()) : [Math.floor(Math.random() * 12), Math.floor(Math.random() * 6), 0], on: true }; }
+  // 2026-12-20 ノブさん「誰かと出会うのが前提。ボタンを押さないと出会えないのはだめ。嫌だったら出ればいい」→ いつも つなぐ(「ひとりで歩く」は なくした)
+  function load() { try { var o = JSON.parse(localStorage.getItem('obra_nakama') || 'null'); if (o && typeof o.n === 'string' && Array.isArray(o.l)) return { n: o.n, l: cleanL(A2 ? A2.encode(A2.decode(o.l)) : o.l.slice(0, 3)), on: true }; } catch (e) {} return { n: '', l: A2 ? A2.encode(A2.omakase()) : [Math.floor(Math.random() * 12), Math.floor(Math.random() * 6), 0], on: true }; }
+  var NAMES = ['たびびと', 'ほしのこ', 'うみかぜ', 'あおぞら', 'こもれび', 'ゆきんこ', 'はなび', 'つきあかり', 'そよかぜ', 'ひだまり', 'わたぐも', 'さんご', 'かもめ', 'どんぐり', 'しろくま', 'ことり', 'ひつじぐも', 'あさなぎ', 'ゆうなぎ', 'ほたる', 'みずたま', 'くじら', 'こぐま', 'まつぼっくり', 'あかとんぼ', 'さくらもち', 'ながれぼし', 'しゃぼんだま'];
+  function randName(not) { var n; do { n = NAMES[Math.floor(Math.random() * NAMES.length)]; } while (n === not); return n; }
   function cleanL(l) { return (Array.isArray(l) ? l : [0, 0, 0]).slice(0, 24).map(function (v) { v = v | 0; return v >= 0 && v < 128 ? v : 0; }); }
   function lookOf(l) { return A2 ? A2.decode(l) : null; }
   function dotColor(l) { if (A2) { var L = A2.decode(l); return L.topC; } return COLORS[l[0]] || '#888'; }
@@ -228,7 +231,9 @@
     '#nkPanel .nkCh { display: flex; flex-wrap: wrap; gap: 6px; }',
     '#nkPanel .nkCh button { border: 1px solid var(--line); background: transparent; border-radius: 999px; padding: 7px 11px; min-height: 38px; font-size: 13.5px; color: var(--fg); }',
     '#nkPanel .nkCh button[aria-pressed=true] { background: var(--gold); color: #1a1408; border-color: var(--gold); font-weight: 700; }',
-    '#nkPanel .nkLook { display: flex; gap: 10px; align-items: center; }',
+    '#nkPanel .nkLook { display: flex; gap: 10px; align-items: center; position: sticky; top: -12px; z-index: 2; margin: 0 -14px; padding: 8px 14px 8px; background: #0b1024; border-bottom: 1px solid rgba(255,207,112,.18); }',
+    '#nkPanel .nkPrevW { position: relative; flex: none; }',
+    '#nkPanel .nkBuild { position: absolute; left: 0; right: 0; bottom: 6px; text-align: center; font-size: 11.5px; color: #ffe3a8; text-shadow: 0 1px 3px #000; pointer-events: none; }',
     '#nkPanel .nkPrev { width: 150px; height: 200px; flex: none; border-radius: 12px; background: radial-gradient(circle at 50% 42%, rgba(255,240,220,.16), rgba(255,255,255,.03) 70%); }',
     '#nkPanel .nkLookSide { display: grid; gap: 8px; align-content: center; }',
     '#nkPanel .nkMihon { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }',
@@ -256,7 +261,18 @@
     '.nkTag .bb::after { content: ""; position: absolute; left: 50%; bottom: -7px; margin-left: -6px; border: 6px solid transparent; border-top-color: #fffaf0; border-bottom: 0; }',
     '.nkTag .bb.st { font-size: 30px; padding: 2px 10px; background: rgba(255,250,240,.92); }',
     '#nkToast { position: absolute; left: 50%; top: calc(max(10px, env(safe-area-inset-top)) + 54px); transform: translateX(-50%); z-index: 6; padding: 7px 14px; border-radius: 999px; font-size: 13.5px; pointer-events: none; transition: opacity .4s; max-width: calc(100vw - 32px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }',
-    'body.photo #nkBtn, body.photo #nkPanel, body.photo #nkLabels, body.photo #nkToast, body.hito-talk #nkBtn { display: none !important; }',
+    // 2026-12-20 島に入るときの「姿を えらぶ」画面(まん中に大きく・後ろは 暗く)
+    '#nkDim { position: fixed; inset: 0; z-index: 29; background: rgba(4,6,16,.6); }',
+    '#nkPanel.gate { background: #0b1024; position: fixed; left: 0; right: 0; top: max(8px, env(safe-area-inset-top)); bottom: max(8px, env(safe-area-inset-bottom)); margin: 0 auto; width: min(460px, calc(100vw - 16px)); max-height: none; z-index: 30; padding-bottom: 0; align-content: start; }',
+    '#nkPanel.gate .nkTitle b { font-size: 17px; }',
+    '#nkPanel .nkGateBar { position: sticky; bottom: 0; z-index: 2; margin: 0 -14px; padding: 10px 14px 12px; background: #0b1024; border-top: 1px solid rgba(255,207,112,.18); display: grid; gap: 8px; }',
+    '#nkPanel .nkGateBar .nkLab { font-size: 13px; color: var(--soft); flex: none; }',
+    '#nkPanel .nkGateBar .nkSt:empty { display: none; }',
+    '#nkPanel button.nkBig { width: 100%; min-height: 50px; font-size: 16.5px; }',
+    '#nkPanel button.nkMore { width: 100%; }',
+    '#nkPanel .nkHello { font-size: 14px; color: var(--fg); line-height: 1.7; margin: 0; }',
+    '@media (max-height: 700px) { #nkPanel.gate .nkPrev { width: 120px; height: 160px; } #nkPanel.gate .nkMihon button { height: 58px; } }',
+    'body.photo #nkBtn, body.photo #nkPanel, body.photo #nkLabels, body.photo #nkToast, body.photo #nkDim, body.hito-talk #nkBtn { display: none !important; }',
     '@media (max-width: 420px) { #nkBtn { top: calc(max(10px, env(safe-area-inset-top)) + 50px); } }'
   ].join('\n');
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
@@ -269,12 +285,28 @@
     ui.panel = el('div', 'glass'); ui.panel.id = 'nkPanel'; ui.panel.hidden = true; ui.panel.setAttribute('role', 'dialog'); ui.panel.setAttribute('aria-label', 'ほかの人と いっしょに歩く');
     ui.labels = el('div'); ui.labels.id = 'nkLabels';
     ui.toast = el('div', 'glass'); ui.toast.id = 'nkToast'; ui.toast.style.opacity = '0';
+    ui.dim = el('div'); ui.dim.id = 'nkDim'; ui.dim.hidden = true;
     var app = document.getElementById('app');
     if (app && app.parentNode) app.parentNode.insertBefore(ui.labels, app.nextSibling); else document.body.appendChild(ui.labels);
-    document.body.appendChild(ui.btn); document.body.appendChild(ui.panel); document.body.appendChild(ui.toast);
+    document.body.appendChild(ui.btn); document.body.appendChild(ui.dim); document.body.appendChild(ui.panel); document.body.appendChild(ui.toast);
     drawPanel(); drawBtn();
   }
-  function setPanel(open) { ui.panel.hidden = !open; ui.btn.setAttribute('aria-expanded', open ? 'true' : 'false'); if (open) drawPanel(); else closePreview(); }
+  function setPanel(open) {
+    if (!open && ui.gate) { ui.gate = false; ui.panel.classList.remove('gate'); ui.dim.hidden = true; }
+    ui.panel.hidden = !open; ui.btn.setAttribute('aria-expanded', open ? 'true' : 'false'); if (open) { if (ui.panel.hidden === false && !PV.R) PV.key = null; drawPanel(); } else closePreview();
+  }
+  // 島に入るときの「姿を えらぶ」画面(はじめの画面を 閉じたら 自動で出る。出口は「この姿で 島に入る」だけ)
+  function openGate() {
+    ui.gate = true; ui.more = false; ui.gname = me.n || randName(); ui.panel.classList.add('gate'); ui.dim.hidden = false;
+    PV.key = null; PV.big = 1; ui.panel.hidden = false; drawPanel(); ui.panel.scrollTop = 0;
+  }
+  function enterGate(name) {
+    var r = M.name(name, !!taishouKey());
+    if (!r.ok) return r;
+    var first = !me.n; me.n = r.name; me.on = true; ui.edit = false; save(); setPanel(false); reconnect(); drawBtn();
+    toast(first ? me.n + 'さん、ようこそ。ほかの人が来ると 見えます' : me.n + 'さん、おかえりなさい');
+    return r;
+  }
   function toast(t) { ui.toast.textContent = t; ui.toast.style.opacity = '1'; clearTimeout(ui.toastT); ui.toastT = setTimeout(function () { ui.toast.style.opacity = '0'; }, 2600); }
   function count() { return order.length + (status === 'on' ? 1 : 0); }
   function drawBtn() {
@@ -296,37 +328,87 @@
   // ---------- 見た目を選ぶ(新しいアバター) ----------
   var TAB = 0, TABS = ['頭', '髪', '顔', '上', '下', '小物'], PV = { R: null, cv: null };
   var FACE_NAMES = { 'えがお': 'えがお', 'にこっ': 'にっこり', 'ほほえみ': 'ほほえみ', 'びっくり': 'びっくり' };
-  function previewCanvas() { if (!PV.cv) { PV.cv = document.createElement('canvas'); PV.cv.className = 'nkPrev'; PV.cv.width = 300; PV.cv.height = 400; PV.cv.setAttribute('aria-label', 'いまの見た目'); } return PV.cv; }
-  function drawPreview() {   // 選んでいる間だけ 小さな描き場を作る(閉じたら すぐ捨てる)
-    if (!A2 || !H || !PV.cv) return;
-    var T = H.THREE, d = null;
+  // 2026-12-20 ノブさん「作っている最中に、自分のアバターが どういう風に 作られているのかを 表示して」
+  //   → 見た目は 上に 止まったまま(下を見ても 消えない)・ゆっくり 回る(指で 回せる)・見本や おまかせを 選ぶと 足から 頭へ 組み上がる(金の 光の輪+「いま 作っている所」)
+  var BUILD_STEPS = [[0.0, '足・くつ'], [0.28, 'スカート・ズボン'], [0.5, '上の服・うで'], [0.72, '顔'], [0.84, '髪・帽子']];
+  function previewCanvas() {
+    if (!PV.cv) {
+      PV.cv = document.createElement('canvas'); PV.cv.className = 'nkPrev'; PV.cv.width = 300; PV.cv.height = 400; PV.cv.setAttribute('aria-label', 'いまの見た目(指で 回せます)');
+      var cv = PV.cv, dn = null;
+      cv.addEventListener('pointerdown', function (e) { dn = { x: e.clientX, a: PV.ang }; PV.hold = Date.now() + 1e9; try { cv.setPointerCapture(e.pointerId); } catch (er) {} });
+      cv.addEventListener('pointermove', function (e) { if (dn) { PV.ang = dn.a + (e.clientX - dn.x) * 0.02; } });
+      var up = function () { if (dn) { dn = null; PV.hold = Date.now() + 2500; } };
+      cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+      cv.style.touchAction = 'none';
+    }
+    if (!PV.lab) { PV.lab = el('div', 'nkBuild', ''); PV.lab.setAttribute('aria-live', 'polite'); }
+    return PV.cv;
+  }
+  function pvDispose() { if (PV.d) { PV.d.traverse(function (o) { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); PV.d = null; } }
+  function drawPreview(big) {   // 選んでいる間だけ 小さな描き場を作る(閉じたら すぐ捨てる)
+    if (!A2 || !H || !PV.cv || !ui.panel || ui.panel.hidden) return;          // 閉じている間は 描き場を 作らない
+    var T = H.THREE;
     try {
       if (!PV.R) { PV.R = new T.WebGLRenderer({ canvas: PV.cv, alpha: true, antialias: true, powerPreference: 'low-power' }); PV.R.setPixelRatio(1); PV.R.setSize(300, 400, false); PV.R.setClearColor(0x000000, 0); PV.R.outputColorSpace = T.SRGBColorSpace; }
-      d = A2.doll(T, A2.decode(me.l), { pose: 'てをふる' });
-      var sc = new T.Scene(); sc.add(d);
-      var top = d.userData.top, ty = top * 0.5, dist = (top * 1.1 / 2) / Math.tan(8 * Math.PI / 180), cam = new T.PerspectiveCamera(16, 0.75, 0.1, 60);
-      cam.position.set(dist * Math.sin(0.3), ty + 0.15, dist * Math.cos(0.3)); cam.lookAt(0, ty, 0);
-      PV.R.render(sc, cam);
+      var key = me.l.join(',');
+      if (key !== PV.key || !PV.d) {
+        var first = !PV.d; pvDispose(); PV.key = key;
+        PV.d = A2.doll(T, A2.decode(me.l), { pose: 'てをふる' });
+        if (!PV.sc) {
+          PV.sc = new T.Scene(); PV.cam = new T.PerspectiveCamera(16, 0.75, 0.1, 60); PV.ang = PV.ang || 0.3; PV.hold = 0;
+          PV.ring = new T.Mesh(new T.TorusGeometry(1, 0.035, 6, 48), new T.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.9, blending: T.AdditiveBlending, depthWrite: false }));
+          PV.ring.rotation.x = Math.PI / 2 - 0.42; PV.rs = new T.Scene(); PV.rs.add(PV.ring);
+        }
+        PV.sc.add(PV.d);
+        if (first || big) PV.t0 = performance.now(); else PV.pop = performance.now();
+      }
+      if (!PV.raf) PV.raf = requestAnimationFrame(pvLoop);
     } catch (e) {}
-    if (d) d.traverse(function (o) { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } });
   }
-  function closePreview() { if (PV.R) { try { PV.R.dispose(); PV.R.forceContextLoss(); } catch (e) {} PV.R = null; } PV.cv = null; }
-  function lookEditor(P) {
+  function pvLoop(now) {
+    PV.raf = 0; if (!PV.R || !PV.cv || !PV.d || !PV.cv.isConnected || ui.panel.hidden) return;
+    var T = H.THREE, d = PV.d, top = d.userData.top, ty = top * 0.53, dist = (top * 1.32 / 2) / Math.tan(8 * Math.PI / 180);
+    var dt = PV.last ? Math.min(0.1, (now - PV.last) / 1000) : 0; PV.last = now;
+    if (Date.now() > PV.hold) PV.ang += dt * 0.55;
+    d.rotation.y = PV.ang;
+    var cam = PV.cam; cam.position.set(0, ty + 0.15, dist); cam.lookAt(0, ty, 0);
+    var BT = 1.6, k = PV.t0 ? (now - PV.t0) / 1000 / BT : 9, pk = PV.pop ? (now - PV.pop) / 1000 : 9;
+    var sc = 1 + (pk < 0.35 ? Math.sin(pk / 0.35 * Math.PI) * 0.045 : 0); d.scale.set(sc, sc, sc);
+    var R = PV.R; R.autoClear = true;
+    if (k < 1) {
+      var e = 1 - Math.pow(1 - Math.max(0, k), 2), h = -0.02 + e * (top + 0.06);
+      // 人形の 塗りは 切り取りに 対応していないので、画面の 下から 輪の 高さまでだけ 描く(はさみ)
+      var pv = new T.Vector3(0, h, 0).project(cam), sy = Math.max(0, Math.min(400, Math.round((pv.y * 0.5 + 0.5) * 400)));
+      R.clear(); if (sy > 0) { R.setScissorTest(true); R.setScissor(0, 0, 300, sy); R.autoClear = false; R.render(PV.sc, cam); R.setScissorTest(false); }
+      R.autoClear = false; var rr = top * (0.2 + 0.08 * Math.sin(Math.min(1, h / top) * Math.PI)); PV.ring.scale.set(rr, rr, rr); PV.ring.position.y = h; PV.ring.material.opacity = 0.9; R.render(PV.rs, cam); R.autoClear = true;
+      var f = h / top, lab = BUILD_STEPS[0][1]; for (var i = 0; i < BUILD_STEPS.length; i++) if (f >= BUILD_STEPS[i][0]) lab = BUILD_STEPS[i][1];
+      if (PV.lab && PV.lab.textContent !== '🔨 ' + lab) PV.lab.textContent = '🔨 ' + lab;
+    } else {
+      R.render(PV.sc, cam);
+      if (PV.lab && k < 9 && PV.lab.textContent.indexOf('できあがり') < 0) PV.lab.textContent = '✨ できあがり!';
+      if (PV.lab && k >= 4 && PV.lab.textContent) PV.lab.textContent = '';
+      if (k >= 4) PV.t0 = 0;
+    }
+    PV.raf = requestAnimationFrame(pvLoop);
+  }
+  function closePreview() { if (PV.raf) { cancelAnimationFrame(PV.raf); PV.raf = 0; } pvDispose(); if (PV.sc) { PV.ring.geometry.dispose(); PV.ring.material.dispose(); PV.sc = null; } PV.key = null; PV.last = 0; if (PV.R) { try { PV.R.dispose(); PV.R.forceContextLoss(); } catch (e) {} PV.R = null; } PV.cv = null; PV.lab = null; }
+  function lookEditor(P, fold) {   // fold: 島に入るときの画面(着せかえは「細かく 着せかえる」を押したら 出す)
     var L = A2.decode(me.l), key = me.l.join(',');
     function set(fn) { fn(L); me.l = A2.encode(L); drawPanel(); }
-    var top = el('div', 'nkLook'); top.appendChild(previewCanvas());
+    var top = el('div', 'nkLook'), pw = el('div', 'nkPrevW'); pw.appendChild(previewCanvas()); pw.appendChild(PV.lab); top.appendChild(pw);
     var side = el('div', 'nkLookSide');
-    side.appendChild(btn('nkGo', '🎲 おまかせ', function () { me.l = A2.encode(A2.omakase()); drawPanel(); }));
-    side.appendChild(el('p', 'nkNote', '見本を えらんで、下の「着せかえ」で 好きなところを 変えられます。'));
+    side.appendChild(btn('nkGo', '🎲 おまかせ', function () { me.l = A2.encode(A2.omakase()); PV.big = 1; drawPanel(); }));
+    side.appendChild(el('p', 'nkNote', fold ? '下の 見本を さわると、その姿が 組み上がります。' : '見本を えらんで、下の「着せかえ」で 好きなところを 変えられます。'));
     top.appendChild(side); P.appendChild(top);
-    P.appendChild(el('h3', null, '見本から えらぶ'));
+    P.appendChild(el('h3', null, '見本から えらぶ(' + A2.LOOKS.length + '人)'));
     var g = el('div', 'nkMihon');
     A2.LOOKS.forEach(function (Lk, i) {
-      var b = btn('', '', function () { var c = A2.copy(Lk); delete c.name; me.l = A2.encode(c); drawPanel(); });
+      var b = btn('', '', function () { var c = A2.copy(Lk); delete c.name; me.l = A2.encode(c); PV.big = 1; drawPanel(); });
       b.style.backgroundPosition = ((i % 6) * 20) + '% ' + (Math.floor(i / 6) * 20) + '%';
       b.setAttribute('aria-label', Lk.name); b.title = Lk.name; b.setAttribute('aria-pressed', A2.lookKey(Lk) === key ? 'true' : 'false'); g.appendChild(b);
     });
     P.appendChild(g);
+    if (fold && !ui.more) { var mb = btn('nkSub nkMore', '✂️ 細かく 着せかえる(髪・顔・服・小物)', function () { ui.more = true; drawPanel(); }); P.appendChild(mb); return; }
     P.appendChild(el('h3', null, '着せかえ'));
     var tb = el('div', 'nkCh nkTabs');
     TABS.forEach(function (t, i) { var b = btn('', t, function () { TAB = i; drawPanel(); }); b.setAttribute('aria-pressed', TAB === i ? 'true' : 'false'); tb.appendChild(b); });
@@ -371,8 +453,26 @@
       if (L.item !== 'なし') swatches('小物の色', SW, L.itemC, function (x, c) { x.itemC = c; });
     }
   }
-  function drawPanel() {
+  function drawPanel() { var P0 = ui.panel, st = P0 ? P0.scrollTop : 0; drawPanel0(); if (P0 && !P0.hidden) P0.scrollTop = st; }
+  function drawGate(P) {
+    var back = !!me.n, t = el('div', 'nkTitle');
+    t.appendChild(el('b', null, back ? 'おかえりなさい、' + me.n + 'さん' : 'あなたの姿を えらんでください')); P.appendChild(t);
+    P.appendChild(el('p', 'nkHello', back ? 'いまの姿で 入れます。変えたいときは 見本を さわってください。' : 'この島では、ほかの人と いっしょに歩きます。見本から えらぶと すぐ入れます。'));
+    if (A2) { lookEditor(P, true); var bg = PV.big; PV.big = 0; setTimeout(function () { drawPreview(bg); }, 0); }
+    P.appendChild(el('p', 'nkNote', '名前は ニックネームで(本名・電話番号・住所などは 書かないでください)。名前と姿は この端末にだけ 覚えます。いやな人は「見えなくする」で 自分の画面から 消せます。'));
+    var bar = el('div', 'nkGateBar'), nr = el('div', 'nkRow'), nmNg = el('div', 'nkSt ng', '');
+    nr.appendChild(el('span', 'nkLab', '名前'));
+    var inp = el('input'); inp.type = 'text'; inp.id = 'nkName'; inp.maxLength = 20; inp.value = ui.gname || ''; inp.placeholder = '例: たびびと'; inp.autocomplete = 'off'; quiet(inp);
+    inp.addEventListener('input', function () { ui.gname = inp.value; nmNg.textContent = ''; });
+    nr.appendChild(inp);
+    var rb = btn('nkSub', '🎲', function () { ui.gname = randName(inp.value); inp.value = ui.gname; nmNg.textContent = ''; }); rb.setAttribute('aria-label', '名前を おまかせで かえる'); nr.appendChild(rb);
+    bar.appendChild(nr); bar.appendChild(nmNg);
+    bar.appendChild(btn('nkGo nkBig', 'この姿で 島に入る', function () { var r = enterGate(inp.value); if (!r.ok) nmNg.textContent = r.why; }));
+    P.appendChild(bar);
+  }
+  function drawPanel0() {
     var P = ui.panel; if (!P) return; P.innerHTML = '';
+    if (ui.gate) { drawGate(P); return; }
     var t = el('div', 'nkTitle'); t.appendChild(el('b', null, 'ほかの人と いっしょに歩く')); t.appendChild(btn('nkX', 'とじる ✕', function () { setPanel(false); })); P.appendChild(t);
     var s = statusText(), sp = el('div', 'nkSt' + (s[1] ? ' ng' : ''), s[0]); sp.setAttribute('role', 'status'); P.appendChild(sp);
     if (window.OBRA_kinen && OBRA_kinen.ready()) { var kb = btn('nkGo', '📸 みんなと記念撮影', function () { setPanel(false); OBRA_kinen.open(); }); kb.style.width = '100%'; P.appendChild(kb); }   // 2026-12-19 記念撮影(kinen.js)
@@ -381,7 +481,7 @@
       P.appendChild(el('h3', null, 'あなたの名前(' + M.NAME_MAX + '文字まで・ニックネーム)'));
       var inp = el('input'); inp.type = 'text'; inp.id = 'nkName'; inp.maxLength = 20; inp.value = me.n || ''; inp.placeholder = '例: たびびと'; inp.autocomplete = 'off'; quiet(inp); P.appendChild(inp);
       var nmNg = el('div', 'nkSt ng', ''); P.appendChild(nmNg);
-      if (A2) { lookEditor(P); setTimeout(drawPreview, 0); }
+      if (A2) { lookEditor(P); var bg = PV.big; PV.big = 0; setTimeout(function () { drawPreview(bg); }, 0); }
       else {
       P.appendChild(el('h3', null, '体の色'));
       var sw = el('div', 'nkSw'); COLORS.forEach(function (c, i) { var b = btn('', '', function () { me.l[0] = i; drawPanel(); }); b.style.background = c; b.setAttribute('aria-label', COLOR_NAMES[i]); b.setAttribute('aria-pressed', me.l[0] === i ? 'true' : 'false'); sw.appendChild(b); }); P.appendChild(sw);
@@ -390,7 +490,7 @@
       P.appendChild(el('h3', null, '帽子'));
       var ht = el('div', 'nkCh'); HATS.forEach(function (h, i) { var b = btn('', h, function () { me.l[2] = i; drawPanel(); }); b.setAttribute('aria-pressed', me.l[2] === i ? 'true' : 'false'); ht.appendChild(b); }); P.appendChild(ht);
       }
-      var go = btn('nkGo', 'この名前で 島に入る', function () {
+      var go = btn('nkGo', me.n ? 'この名前・姿に かえる' : 'この名前で 島に入る', function () {
         var r = M.name(inp.value, !!taishouKey());
         if (!r.ok) { nmNg.textContent = r.why; return; }
         me.n = r.name; me.on = true; ui.edit = false; save(); closePreview(); reconnect(); drawPanel(); drawBtn();
@@ -400,11 +500,7 @@
       inp.addEventListener('input', function () { nmNg.textContent = ''; });
     } else {
       var row = el('div', 'nkRow'); row.appendChild(el('span', null, 'あなた: ')); var mn = el('b', null, me.n); mn.style.color = 'var(--gold)'; mn.style.flex = '1'; row.appendChild(mn);
-      row.appendChild(btn('nkSub', '名前・見た目を かえる', function () { ui.edit = true; drawPanel(); })); P.appendChild(row);
-      var row2 = el('div', 'nkCh');
-      var bOn = btn('', 'いっしょに歩く', function () { me.on = true; save(); reconnect(); drawPanel(); drawBtn(); }); bOn.setAttribute('aria-pressed', me.on ? 'true' : 'false');
-      var bOff = btn('', 'ひとりで歩く', function () { me.on = false; save(); disconnect(); drawPanel(); drawBtn(); }); bOff.setAttribute('aria-pressed', me.on ? 'false' : 'true');
-      row2.appendChild(bOn); row2.appendChild(bOff); P.appendChild(row2);
+      row.appendChild(btn('nkSub', '名前・姿を かえる', function () { ui.edit = true; drawPanel(); })); P.appendChild(row);
     }
     if (status === 'on') {
       P.appendChild(el('h3', null, 'ひとこと(' + M.CHAT_MAX + '文字まで・頭の上に しばらく出ます)'));
@@ -649,9 +745,13 @@
     if (uiT <= 0) {
       uiT = 0.25;
       var mn = document.getElementById('menu'), it = document.getElementById('intro'), km = document.getElementById('kimari');
-      var hide = (it && !it.hidden) || (mn && !mn.hidden) || (km && !km.hidden);
+      var introOn = !!(it && !it.hidden);
+      // 2026-12-20 はじめの画面を閉じたら(=島に入ったら)、自動で「姿を えらぶ」画面を出す。写真の間は 待つ
+      if (introOn) ui.introSeen = true;
+      else if (!ui.gateDone && !document.body.classList.contains('photo')) { ui.gateDone = true; openGate(); }
+      var hide = introOn || (mn && !mn.hidden) || (km && !km.hidden) || ui.gate;
       if (ui.btn.hidden !== !!hide) ui.btn.hidden = !!hide;
-      if (hide && !ui.panel.hidden) setPanel(false);
+      if (hide && !ui.panel.hidden && !ui.gate) setPanel(false);
     }
   }
 
@@ -682,7 +782,9 @@
   window.OBRA_nakama = {
     state: function () { return { status: status, why: why, id: myId, ch: myCh, n: me.n, on: me.on, owner: owner, people: order.length, slots: slotIds.length, visible: !!(MESH && MESH.visible), server: SERVER }; },
     others: function () { return order.map(function (id) { var o = others[id]; return { id: id, n: o.n, l: o.l, slot: o.slot, cur: o.cur, d: o.d, amp: o.amp, hidden: !!hiddenIds[id], bubble: o.bb && !o.bb.hidden ? o.bb.textContent : '', tag: o.tag && o.tag.style.display !== 'none' }; }); },
-    setMe: function (n, l) { var r = M.name(n, !!taishouKey()); if (!r.ok) return r; me.n = r.name; if (l) me.l = l; me.on = true; save(); reconnect(); return r; },
+    setMe: function (n, l) { var r = M.name(n, !!taishouKey()); if (!r.ok) return r; me.n = r.name; if (l) me.l = l; me.on = true; save(); if (ui.gate) setPanel(false); ui.gateDone = true; reconnect(); return r; },
+    gate: function () { return !!ui.gate; },                       // 島に入るときの「姿を えらぶ」画面が 出ているか
+    gateEnter: function (n) { return enterGate(n === undefined ? ui.gname : n); },
     chat: function (t) { lastChat = 0; return sendChat(t); },
     stamp: function (k) { lastStamp = 0; sendStamp(k); },
     hide: function (id, h) { setHidden(id, h !== false); },

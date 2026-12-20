@@ -21,7 +21,7 @@
   function loadConf() {
     fetch('kinen.json').then(function (r) { if (!r.ok) throw new Error('kinen.json'); return r.json(); }).then(function (j) {
       CF = j; READY = !!(j && j['絵'] && j['立つ所']);
-      if (READY && H) makeTripod();
+      if (READY && H) { makeTripod(); makeSpot(); }
     }).catch(function () { READY = false; });
   }
 
@@ -451,6 +451,63 @@
     m.position.set(P.x, gz, -P.y); m.rotation.y = (P['向き'] || 0) * Math.PI / 180; m.name = '記念撮影の三脚';
     m.visible = false; H.scene.add(m); TRIPOD = m;
   }
+  // ---------- 記念撮影の場所(2026-12-19 ノブさん「どこに行けば記念撮影なのか よく分からない。ここです という形で 1つ用意して」) ----------
+  //   看板(両面)・足もとの丸い印・空に浮かぶ 📸 の目印(遠くから見える)・夜は 光の柱。ボタンは 印の上と まわり(kinen.json「撮影スポット」)
+  var SPOT = null;
+  function canvasTex(T, w, h, draw) { var c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); var t = new T.CanvasTexture(c); if (T.SRGBColorSpace) t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; t.userData.moyou = false; return t; }
+  function roundRect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+  function camIcon(g, cx, cy, s, col) {          // カメラの絵(絵文字は 端末で 形が ちがうので 線で描く)
+    g.fillStyle = col; roundRect(g, cx - s, cy - s * 0.55, s * 2, s * 1.3, s * 0.22); g.fill();
+    g.fillRect(cx - s * 0.42, cy - s * 0.8, s * 0.84, s * 0.32);
+    g.fillStyle = '#2a1d14'; g.beginPath(); g.arc(cx, cy + s * 0.1, s * 0.46, 0, 7); g.fill();
+    g.fillStyle = col; g.beginPath(); g.arc(cx, cy + s * 0.1, s * 0.3, 0, 7); g.fill();
+    g.fillStyle = '#2a1d14'; g.beginPath(); g.arc(cx, cy + s * 0.1, s * 0.17, 0, 7); g.fill();
+  }
+  function makeSpot() {
+    var Q = CF['撮影スポット']; if (!Q || SPOT || !H) return;
+    var T = H.THREE, gz = H.hTerrain ? H.hTerrain(Q.x, Q.y) : 0, root = new T.Group(); root.name = '記念撮影の場所';
+    root.position.set(Q.x, gz, -Q.y);
+    // 足もとの丸い印
+    var ft = canvasTex(T, 512, 512, function (g, w) {
+      g.clearRect(0, 0, w, w); g.strokeStyle = 'rgba(90,55,30,0.9)'; g.lineWidth = 34; g.beginPath(); g.arc(256, 256, 232, 0, 7); g.stroke(); g.strokeStyle = 'rgba(255,214,130,0.95)'; g.lineWidth = 22; g.beginPath(); g.arc(256, 256, 232, 0, 7); g.stroke();
+      g.setLineDash([26, 20]); g.lineWidth = 8; g.beginPath(); g.arc(256, 256, 196, 0, 7); g.stroke(); g.setLineDash([]);
+      g.fillStyle = 'rgba(90,55,30,0.35)'; g.beginPath(); g.arc(256, 256, 186, 0, 7); g.fill();
+      camIcon(g, 256, 214, 78, '#ffd682');
+      g.fillStyle = '#fff1da'; g.font = '900 62px sans-serif'; g.textAlign = 'center'; g.fillText('ここに立つ', 256, 362);
+    });
+    var fm = new T.Mesh(new T.PlaneGeometry(Q['印の大きさ'] || 3.2, Q['印の大きさ'] || 3.2), new T.MeshBasicMaterial({ map: ft, transparent: true, depthWrite: false, opacity: 1 }));
+    fm.rotation.x = -Math.PI / 2; fm.rotation.z = (Q['看板の向き'] || 0) * Math.PI / 180; fm.position.y = 0.06; fm.renderOrder = 3; root.add(fm);
+    // 看板(木の足 2本+板。両面に 同じ字)
+    var st = canvasTex(T, 640, 400, function (g, w, h) {
+      g.fillStyle = '#3a2618'; roundRect(g, 0, 0, w, h, 34); g.fill();
+      g.strokeStyle = '#ffd682'; g.lineWidth = 12; roundRect(g, 14, 14, w - 28, h - 28, 26); g.stroke();
+      camIcon(g, 116, 150, 64, '#ffd682');
+      g.fillStyle = '#fff1da'; g.textAlign = 'left'; g.font = '900 78px sans-serif'; g.fillText('記念撮影', 218, 146); g.font = '900 64px sans-serif'; g.fillText('はここ!', 218, 222);
+      g.textAlign = 'center'; g.fillStyle = '#ffd682'; g.font = '800 34px sans-serif'; g.fillText('PHOTO SPOT  ✦  みんなが来た夜', w / 2, 300);
+      g.fillStyle = '#f3e3c3'; g.font = '700 30px sans-serif'; g.fillText('まるい印に立って「📸」ボタンを押してね', w / 2, 352);
+    });
+    var sign = new T.Group(), SW = 2.4, SH = 1.5, mat = new T.MeshBasicMaterial({ map: st }), wood = new T.MeshLambertMaterial({ color: 0x5a3e28 });
+    var f1 = new T.Mesh(new T.PlaneGeometry(SW, SH), mat); f1.position.set(0, 1.55, 0.04); sign.add(f1);
+    var f2 = f1.clone(); f2.rotation.y = Math.PI; f2.position.z = -0.04; sign.add(f2);
+    var board = new T.Mesh(new T.BoxGeometry(SW + 0.12, SH + 0.12, 0.06), wood); board.position.y = 1.55; sign.add(board);
+    [-0.85, 0.85].forEach(function (x) { var leg = new T.Mesh(new T.BoxGeometry(0.1, 1.0, 0.1), wood); leg.position.set(x, 0.5, 0); sign.add(leg); });
+    sign.position.set(Q['看板'][0] - Q.x, 0, -(Q['看板'][1] - Q.y)); sign.rotation.y = (Q['看板の向き'] || 0) * Math.PI / 180; root.add(sign);
+    // 空に浮かぶ 目印(遠くからでも見える・いつも こちらを向く)
+    var it = canvasTex(T, 256, 256, function (g) {
+      var gr = g.createRadialGradient(128, 128, 60, 128, 128, 128); gr.addColorStop(0, 'rgba(255,214,130,0.55)'); gr.addColorStop(1, 'rgba(255,214,130,0)'); g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
+      g.fillStyle = '#ffd682'; g.beginPath(); g.arc(128, 128, 84, 0, 7); g.fill(); g.strokeStyle = '#fff1da'; g.lineWidth = 8; g.stroke();
+      camIcon(g, 128, 124, 44, '#3a2618');
+    });
+    var icon = new T.Sprite(new T.SpriteMaterial({ map: it, transparent: true, depthWrite: false, fog: false })); icon.scale.set(3.2, 3.2, 1); icon.position.set(sign.position.x, 5.4, sign.position.z); icon.renderOrder = 7; root.add(icon);
+    // 夜の 光の柱
+    var bg = new T.CylinderGeometry(0.55, 0.9, 16, 16, 1, true), bc = new Float32Array(bg.attributes.position.count * 3);
+    for (var i = 0; i < bg.attributes.position.count; i++) { var k = 1 - (bg.attributes.position.getY(i) + 8) / 16; bc[i * 3] = 1.0 * k; bc[i * 3 + 1] = 0.78 * k; bc[i * 3 + 2] = 0.45 * k; }
+    bg.setAttribute('color', new T.BufferAttribute(bc, 3));
+    var beam = new T.Mesh(bg, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.0, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, fog: false }));
+    beam.position.y = 8; beam.renderOrder = 5; root.add(beam);
+    root.visible = false; H.scene.add(root);
+    SPOT = { root: root, icon: icon, beam: beam, y0: icon.position.y, t: 0, night: 0 };
+  }
   function mergeGeos(T, list) {
     var np = 0; list.forEach(function (g) { np += g.attributes.position.count; });
     var P = new Float32Array(np * 3), N = new Float32Array(np * 3), C = new Float32Array(np * 3), o = 0;
@@ -464,6 +521,7 @@
     if (!READY || !H) return;
     var p = H.getPos(), walkV = p.view === 'walk', photo = document.body.classList.contains('photo'), intro = document.getElementById('intro'), introOn = !!(intro && intro.offsetWidth > 0);
     if (TRIPOD) { var tv = Math.hypot(p.x - CF['三脚'].x, p.y - CF['三脚'].y) < 70; if (TRIPOD.visible !== tv) TRIPOD.visible = tv; }
+    if (SPOT) { var Q = CF['撮影スポット'], sv = Math.hypot(p.x - Q.x, p.y - Q.y) < (Q['見える距離'] || 260); if (SPOT.root.visible !== sv) SPOT.root.visible = sv; }
     var near = false;
     if (walkV && !photo && !introOn) (CF['場所'] || []).forEach(function (s) { if (Math.hypot(p.x - s.x, p.y - s.y) < (s.r || 6)) near = true; });
     if (near && !UI) buildUI();
@@ -474,8 +532,11 @@
   window.OBRA_PLUGINS.push({
     name: 'みんなと記念撮影',
     build: function (host) { H = host; loadConf(); },
-    time: function (name, L) { if (TRIPOD && TRIPOD.material) TRIPOD.material.emissive && TRIPOD.material.emissive.setRGB(L.night * 0.06, L.night * 0.05, L.night * 0.04); },
-    tick: function (dt) { tick(dt); }
+    time: function (name, L) { if (SPOT) SPOT.night = L.night || 0; if (TRIPOD && TRIPOD.material) TRIPOD.material.emissive && TRIPOD.material.emissive.setRGB(L.night * 0.06, L.night * 0.05, L.night * 0.04); },
+    tick: function (dt) {
+      if (SPOT && SPOT.root.visible) { SPOT.t += dt; SPOT.icon.position.y = SPOT.y0 + Math.sin(SPOT.t * 1.6) * 0.18; SPOT.beam.material.opacity = 0.16 * SPOT.night * (0.85 + 0.15 * Math.sin(SPOT.t * 2.1)); SPOT.beam.visible = SPOT.night > 0.05; }
+      tick(dt);
+    }
   });
 
   // なかま.js のパネルと 確かめ用
