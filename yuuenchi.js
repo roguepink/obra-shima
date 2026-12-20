@@ -59,6 +59,7 @@
     gg.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
     gg.setIndex(this.nv > 65535 ? new THREE.Uint32BufferAttribute(this.i, 1) : new THREE.Uint16BufferAttribute(this.i, 1));
     gg.computeBoundingSphere(); TRI += this.i.length / 3;
+    this.p = []; this.n = []; this.c = []; // 2026-12-21 組み立ての材料は もう使わないので捨てる(スマホの記憶のため)
     return gg;
   };
   Bag.prototype.mesh = function (mat, parent, noShadow) {

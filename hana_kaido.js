@@ -120,7 +120,7 @@
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, this.k4 ? 4 : 3));
     g.computeBoundingSphere();
     var m = new THREE.Mesh(g, mat); m.castShadow = !!cast; m.receiveShadow = true; m.matrixAutoUpdate = false; m.updateMatrix();
-    (parent || H.scene).add(m); S.tri += this.p.length / 9; return m;
+    (parent || H.scene).add(m); S.tri += this.p.length / 9; this.p = []; this.n = []; this.u = []; this.c = []; return m; // 2026-12-21 組み立ての材料は もう使わないので捨てる(スマホの記憶のため)
   };
   // 向きのある箱(u = 横の向き)。上の面あり・下の面なし
   function boxU(g, cx, cy, z0, z1, w, d, ux, uy, cl, noTop) {

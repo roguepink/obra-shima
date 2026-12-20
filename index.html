@@ -138,11 +138,18 @@ button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 #kimari dd { margin: 2px 0 0; font-size: 13px; line-height: 1.7; color: var(--soft); }
 #kimariClose { position: sticky; bottom: 0; margin-top: 18px; width: 100%; border: 0; border-radius: 999px; padding: 12px; font-weight: 700; background: var(--gold); color: #1a1408; }
 body.photo #kimari { display: none !important; }
+/* 2026-12-21 ノブさん「花火や映画を見る時に 文字が じゃま。1つの オン・オフで 全部 消えたり 戻ったり」→ 👁 すっきり */
+#skBtn { position: fixed; right: max(12px, env(safe-area-inset-right)); top: calc(max(10px, env(safe-area-inset-top)) + 52px); z-index: 40; border-radius: 999px; min-width: 44px; height: 40px; padding: 0 12px; font-size: 13px; font-weight: 700; color: var(--gold); background: rgba(14,20,40,.6); border: 1px solid rgba(255,207,112,.45); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+body:has(#menu:not([hidden])) #skBtn, body:has(#intro:not([hidden])) #skBtn, body:has(#kimari:not([hidden])) #skBtn { display: none; }
+body.sukkiri #skBtn { opacity: .38; background: rgba(14,20,40,.35); }
+body.sukkiri > *:not(#app):not(#skBtn):not(script):not(style):not(link):not(canvas) { display: none !important; }
+body.photo #skBtn { display: none; }
 </style>
 </head>
 <body>
 <div id="app" aria-label="オブラ・エテルナ 土台の島を歩く 3D"></div>
 
+<button type="button" id="skBtn" aria-pressed="false" title="文字や ボタンを ぜんぶ 消す / もどす">👁 すっきり</button>
 <div id="top">
   <div id="place" class="glass"><small>OBRA ETERNA</small><b id="placeName">洞窟(到着口)</b></div>
   <button id="menuBtn" class="glass" type="button" aria-expanded="false" aria-controls="menu">メニュー</button>
@@ -192,7 +199,7 @@ body.photo #kimari { display: none !important; }
 </div>
 
 
-<script>window.OBRA_OOKISA={"n":46,"s":3844919,"f":{"world.json":460405,"terrain.b64.txt":285496,"walk.png":40287,"ground.jpg":129481,"mini.jpg":12033,"minna/kukaku.json":1922,"minna/buildings.json":17,"tower.json":19076,"kyoto.json":1507,"umi.json":2319,"chika_kei.json":1074002,"chika.b64.txt":7872908}};</script>
+<script>window.OBRA_OOKISA={"n":46,"s":3850049,"f":{"world.json":460405,"terrain.b64.txt":285496,"walk.png":40287,"ground.jpg":129481,"mini.jpg":12033,"minna/kukaku.json":1922,"minna/buildings.json":17,"tower.json":19076,"kyoto.json":1507,"umi.json":2319,"chika_kei.json":1074002,"chika.b64.txt":7872908}};</script>
 <script>
 /* 2026-12-19 読み込みの進み具合(はじめの画面)。島のプログラムより先に動いて、
    ① 部品(プログラム)を受け取る ② 島の地図と地形を受け取る ③ 組み立てる の3つを、バー・%・あと何秒・いま何をしているか で見せる。

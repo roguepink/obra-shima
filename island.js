@@ -1199,6 +1199,13 @@
     if (b.dataset.spot) { goSpot(b.dataset.spot); menu.hidden = true; menuBtn.setAttribute('aria-expanded', 'false'); }
     if (b.id === 'photoBtn') { menu.hidden = true; menuBtn.setAttribute('aria-expanded', 'false'); document.body.classList.add('photo'); showHint('画面写真をどうぞ。画面をさわると戻ります', true); }
   });
+  // 2026-12-21 👁 すっきり: 押すと 画面の 文字・ボタンが ぜんぶ 消える(3Dの 景色だけ)。もう一度 押すと 戻る。景色は さわって 見回せる・歩ける
+  (function () {
+    var sk = document.getElementById('skBtn'); if (!sk) return;
+    function set(on) { document.body.classList.toggle('sukkiri', on); sk.setAttribute('aria-pressed', on ? 'true' : 'false'); sk.textContent = on ? '👁 もどす' : '👁 すっきり'; if (on) { menu.hidden = true; menuBtn.setAttribute('aria-expanded', 'false'); } }
+    sk.addEventListener('click', function (e) { e.stopPropagation(); set(!document.body.classList.contains('sukkiri')); });
+    window.OBRA_sukkiri = function (on) { if (on === undefined) return document.body.classList.contains('sukkiri'); set(!!on); };
+  })();
   var runBtn = document.getElementById('runBtn');
   runBtn.addEventListener('click', function () { run = !run; runBtn.setAttribute('aria-pressed', String(run)); });
   var kimari = document.getElementById('kimari');
@@ -1442,7 +1449,20 @@
     plug('tick', dt, tt);
     if ((++hosoTick % 12) === 5) hosoCull();
     if ((frame & 3) === 0) drawMini();
+    if (KARUI) autoPr();
     renderer.render(scene, camera);
+  }
+  // 2026-12-21 ノブさん「重たさが 気になる。スマホで サクサク。パソコンは そのまま」
+  //   → スマホ(かるいモード)だけ: 1コマが おそい(1秒 35コマ より 少ない)が つづいたら 画面の細かさを 少し下げる(いちばん下 0.85)。
+  //      速い状態が 長く つづけば 少しずつ 戻す(上は 1.25)。パソコンは 何も 変えない。
+  var AP = { t: 0, n: 0, sum: 0, good: 0, base: Math.min(window.devicePixelRatio || 1, 1.25) }; AP.pr = AP.base;
+  function autoPr() {
+    var now = performance.now(), d = AP.t ? now - AP.t : 0; AP.t = now; if (!d || d > 250) return;   // 画面が うしろに あった時は 数えない
+    AP.sum += d; if (++AP.n < 90) return;
+    var avg = AP.sum / AP.n; AP.n = 0; AP.sum = 0;
+    if (avg > 28.5 && AP.pr > 0.86) { AP.pr = Math.max(0.85, AP.pr - 0.15); AP.good = 0; renderer.setPixelRatio(AP.pr); resize(); }
+    else if (avg < 19 && AP.pr < AP.base) { if (++AP.good >= 4) { AP.pr = Math.min(AP.base, AP.pr + 0.1); AP.good = 0; renderer.setPixelRatio(AP.pr); resize(); } }
+    else AP.good = 0;
   }
   tick();
 
@@ -1531,6 +1551,7 @@
     look: function (y, p) { yaw = y; pitch = p || 0; },
     step: function (meters, side) { var fx = -Math.sin(yaw), fy = Math.cos(yaw), rx = Math.cos(yaw), ry = Math.sin(yaw), n = Math.ceil(Math.abs(meters) / 0.4), sd = side || 0;   // 確かめ用: 前へ meters 歩く
       for (var i = 0; i < n; i++) moveBy((fx + rx * sd) * meters / n, (fy + ry * sd) * meters / n); camY = pos.g + eye; camera.position.set(pos.x, camY, -pos.y); camera.rotation.set(pitch, yaw, 0); },
+    pr: function () { return renderer.getPixelRatio(); },
     info: function () { var r = renderer.info.render; return { tri: r.triangles, calls: r.calls, pts: r.points, lines: r.lines, geo: renderer.info.memory.geometries, tex: renderer.info.memory.textures }; },
     canWalk: function (x, y, g) { return canWalk(x, y, g); }, indoor: function () { return { k: +INDOOR.k.toFixed(2), room: INDOOR.want < 1, check: roomCheck() }; }, ground: function (x, y, g) { return ground(x, y, g); }, hT: function (x, y) { return hTerrain(x, y); },   // 確かめ用(2026-11-30 総点検): 歩ける所・高さ
     dev: function () { return { r: renderer, s: scene, c: camera }; }, karui: function () { return KARUI; }, memo: function () { return memo(); }, rules: { up: STEP_UP, down: STEP_DOWN, sub: SUB }, stepOK: function (x, y, g, nx, ny) { return stepTo(x, y, g, nx, ny); },

@@ -75,7 +75,7 @@
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
     geo.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
     geo.computeBoundingSphere();
-    var m = new THREE.Mesh(geo, mat); m.castShadow = !!shadow; m.receiveShadow = true; (Bld.target || H.scene).add(m); TRI += this.p.length / 9; return m;
+    var m = new THREE.Mesh(geo, mat); m.castShadow = !!shadow; m.receiveShadow = true; (Bld.target || H.scene).add(m); TRI += this.p.length / 9; this.p = []; this.n = []; this.c = []; return m; // 2026-12-21 組み立ての材料は もう使わないので捨てる(スマホの記憶のため)
   };
   function M(pos, rx, ry, rz, sx, sy, sz, order) {   // 位置・回転・大きさ → 行列
     var o = new THREE.Object3D(); o.rotation.order = order || 'YXZ'; o.position.copy(pos); o.rotation.set(rx || 0, ry || 0, rz || 0);
@@ -268,7 +268,7 @@
     var geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2)); geo.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); geo.setIndex(this.i); geo.computeBoundingSphere();
-    var m = new THREE.Mesh(geo, mat); m.castShadow = true; m.receiveShadow = true; H.scene.add(m); TRI += this.i.length / 3; return m;
+    var m = new THREE.Mesh(geo, mat); m.castShadow = true; m.receiveShadow = true; H.scene.add(m); TRI += this.i.length / 3; this.p = []; this.n = []; this.uv = []; this.c = []; this.i = []; return m; // 2026-12-21 組み立ての材料は もう使わないので捨てる(スマホの記憶のため)
   };
 
   function build() {

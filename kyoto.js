@@ -81,6 +81,7 @@
       g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2));
       g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
       g.computeBoundingSphere();
+      this.p = []; this.n = []; this.u = []; this.c = []; // 2026-12-21 組み立ての材料は もう使わないので捨てる(スマホの記憶のため)
       var m = new THREE.Mesh(g, mat); m.castShadow = shadow !== false; m.receiveShadow = true; return m;
     };
     // 家の向き(u=道にそって, v=表から奥へ, z=床から上)

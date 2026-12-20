@@ -164,7 +164,7 @@
     g.setAttribute('uv', new THREE.Float32BufferAttribute(this.U, 2));
     g.setIndex(this.I); g.computeBoundingSphere();
     var m = new THREE.Mesh(g, mat); m.name = name || ''; m.castShadow = false; m.receiveShadow = false; parent.add(m);
-    S.tri += this.I.length / 3; return m;
+    S.tri += this.I.length / 3; this.P = []; this.N = []; this.C = []; this.U = []; this.I = []; return m; // 2026-12-21 組み立ての材料は もう使わないので捨てる(スマホの記憶のため)
   };
 
   // ================= 電球(点)をためる =================
@@ -1680,7 +1680,7 @@
       }); mt.defaultAttributeValues.aE = [0, 0, 0, 0]; return mt;          // 色の変わる 情報が ない形(願いの花火)は 0
   }
   function fwGatherNow() { var now = Date.now(), sl = slotsAround(now); for (var i = 0; i < sl.length; i++) { var q = sl[i]; if (now >= q.start - 480e3 && now < q.start + q.dur * 1000 + 240e3) return q; } return null; }
-  function fwClear() { if (!FW.loaded) return; FW.loaded.chunks.forEach(fwChunkDrop); FW.loaded = null; FW.ptr = 0; FW.lp = 0; }
+  function fwClear() { if (!FW.loaded) return; FW.loaded.chunks.forEach(fwChunkDrop); FW.loaded = null; FW.ptr = 0; FW.lp = 0; FW.hp = 0; }
   function fwLoad(slot, shells) {
     fwClear(); if (!FW.MAT) makeFwMats(); if (!FW.root) { FW.root = new THREE.Group(); FW.root.name = '花火'; H.scene.add(FW.root); }
     if (!FW.fl) { try { makeFlash(); } catch (e) { console.error('花火の光', e); } }
@@ -1694,7 +1694,10 @@
     });
     chunks.sort(function (a, b) { return a.t0 - b.t0; });
     shells.sort(function (a, b) { return a.tb - b.tb; });
-    FW.loaded = { slot: slot, shells: shells, chunks: chunks, start: slot.start, dur: slot.dur }; FW.ptr = 0; FW.lp = 0;
+    // 2026-12-21 ノブさん「1本だけ 上がる時は ヒューという 上がる音を」→ 打ち上げの 順に ならべ、前後 1.6秒に ほかの玉が ない玉に しるし(1本だけ)
+    var lau = shells.filter(function (sh) { return sh.snd !== 'taki' && sh.snd !== 'none'; }).sort(function (a, b) { return (a.tb - a.rise) - (b.tb - b.rise); });
+    lau.forEach(function (sh, i) { var t = sh.tb - sh.rise, a = lau[i - 1], b = lau[i + 1]; sh.solo = (!a || t - (a.tb - a.rise) > 1.6) && (!b || (b.tb - b.rise) - t > 1.6); });
+    FW.loaded = { slot: slot, shells: shells, chunks: chunks, start: slot.start, dur: slot.dur, lau: lau }; FW.ptr = 0; FW.lp = 0; FW.hp = 0;
   }
   function fwChunkMake(ch) {
       var B = { pos: [], v: [], a: [], c: [], e: [] };
@@ -1726,7 +1729,7 @@
   }
   function fwOtoLoad() {
     if (OTO.asked || !FW.ctx || !window.fetch) return; OTO.asked = true;
-    ['don1', 'don2', 'don3', 'pachi', 'tooku'].forEach(function (nm) {
+    ['don1', 'don2', 'don3', 'pachi', 'pachi2', 'hyuu1', 'hyuu2'].forEach(function (nm) {   // 2026-12-21 作り直し(ヒュー・強いドーン・小さいパチパチ。シャーンと聞こえた「とおく」は やめた)
       otoFetch('hanabi_oto/' + nm + '.mp3').then(function (ab) {
         var ok = function (b) { OTO.buf[nm] = b; }, ng = function (e) { console.warn('花火の音', nm, e); };
         try { var pr = FW.ctx.decodeAudioData(ab, ok, ng); if (pr && pr.then) pr.then(ok, ng); } catch (e) { ng(e); }   // 古い Safari は 返事が コールバックだけ
@@ -1740,14 +1743,16 @@
     src.connect(lp); lp.connect(g); g.connect(c.destination); OTO.busy++; src.onended = function () { OTO.busy--; };
     src.start(t); return true;
   }
-  function fwBoom(vol, big, ty, dist) {
+  function fwBoom(vol, big, ty, dist, solo) {
     var c = FW.ctx; if (!c || c.state === 'closed') return;
     if (OTO.buf.don1) {
-      var far = clamp((dist - 150) / 500, 0, 1), cut = lerp(16000, 2200, far), rr = 0.9 + Math.random() * 0.18;
-      var nm = far > 0.75 && OTO.buf.tooku && Math.random() < 0.5 ? 'tooku' : (big ? (Math.random() < 0.6 ? 'don1' : 'don2') : (Math.random() < 0.55 ? 'don3' : 'don2'));
-      fwPlay(nm, vol * 2.2, big ? rr * 0.92 : rr, cut, 0);
-      var pk = ty === 'ぱちぱち' ? 1 : (ty === 'しだれ' ? 0.55 : (Math.random() < 0.25 ? 0.4 : 0));   // パチパチの玉・しだれ・ときどき ほかの玉にも
-      if (pk && OTO.buf.pachi) fwPlay('pachi', vol * 1.6 * pk, ty === 'しだれ' ? 0.8 : 0.95 + Math.random() * 0.15, lerp(14000, 4000, far), 0.55 + Math.random() * 0.35);
+      // 2026-12-21 ノブさん「花火の音が 安っぽい。ドーンを 強く。シャーンは 合わないので なくていい。最後に 小さく パチパチ」
+      //   → ドーンは 低い音を 強めた 3種(遠いほど 高い音が 消える)。ぱちぱちの玉と「1本だけ」の玉の あとだけ 小さく パチパチ
+      var far = clamp((dist - 150) / 600, 0, 1), cut = lerp(9000, 1800, far), rr = 0.9 + Math.random() * 0.14;
+      var nm = big ? (Math.random() < 0.5 ? 'don3' : 'don2') : (Math.random() < 0.5 ? 'don1' : 'don2');
+      fwPlay(nm, vol * (big ? 3.2 : 2.6), big ? rr * 0.9 : rr, cut, 0);
+      var pk = ty === 'ぱちぱち' ? 0.75 : (solo ? 0.4 : 0);
+      if (pk && OTO.buf.pachi) fwPlay(Math.random() < 0.5 || !OTO.buf.pachi2 ? 'pachi' : 'pachi2', vol * pk, 0.92 + Math.random() * 0.12, lerp(9000, 3500, far), 0.9 + Math.random() * 0.5);
       return;
     }
     var t = c.currentTime, src = c.createBufferSource(), lp = c.createBiquadFilter(), g = c.createGain();
@@ -1758,6 +1763,12 @@
   }
   function fwSoundTick(T) {
     if (!FW.loaded) return; var sh = FW.loaded.shells, cp = H.camera.position, vol = CFG['花火']['音']['大きさ'], sp = CFG['花火']['音']['音のとどく速さ(m/s)'];
+    var la = FW.loaded.lau || [];          // ヒュー(1本だけ 上がる玉と 三尺玉)。打ち上げた ときに 鳴らす(遠いぶん おくれて とどく)
+    while (FW.hp < la.length && la[FW.hp].tb - la[FW.hp].rise <= T) {
+      var h = la[FW.hp++], ht = h.tb - h.rise; if (!FW.sound || !FW.ctx || T - ht > 0.6 || !(h.solo || h.snd === 'sanjaku') || !OTO.buf.hyuu1) continue;
+      var hd = Math.hypot(cp.x - h.cx, cp.y - h.cz, cp.z + h.cy * 0.4), hv = vol * clamp(70 / Math.max(40, hd), 0.12, 0.7) * 0.55, hw = Math.max(0, hd / sp - (T - ht));
+      fwPlay(Math.random() < 0.5 || !OTO.buf.hyuu2 ? 'hyuu1' : 'hyuu2', hv, (0.85 + Math.random() * 0.2) * Math.min(1.25, Math.max(0.8, 2.4 / Math.max(0.8, h.rise))), lerp(9000, 3000, clamp((hd - 150) / 600, 0, 1)), hw);
+    }
     while (FW.ptr < sh.length && sh[FW.ptr].tb <= T) {
       var s = sh[FW.ptr++]; if (!FW.sound || !FW.ctx || T - s.tb > 1.2) continue;
       if (s.snd === 'none') continue;
@@ -1767,7 +1778,8 @@
         continue;
       }
       if (s.snd === 'small') v *= 0.45; else if (s.snd === 'rai') v *= 1.5; else if (s.snd === 'sanjaku') { v *= 2.2; (function (v3, ds) { setTimeout(function () { if (FW.sound) fwBoom(v3, true, 'しだれ', ds); }, wait + 140); })(v * 0.8, dist); }
-      (function (v2, big, ty, ds) { setTimeout(function () { if (FW.sound) fwBoom(v2, big, ty, ds); }, wait); })(v, s.snd ? (s.snd === 'big' || s.snd === 'rai' || s.snd === 'sanjaku' || (s.sz || 0) > 0.9) : (s.type === '二重' || s.type === 'きく' || (s.sz || 0) > 0.85), s.sty || s.type, dist);
+      if (s.solo) v *= 1.25;               // 1本だけの玉は いちばん 大きく ドーン
+      (function (v2, big, ty, ds, so) { setTimeout(function () { if (FW.sound) fwBoom(v2, big, ty, ds, so); }, wait); })(v, s.snd ? (s.snd === 'big' || s.snd === 'rai' || s.snd === 'sanjaku' || (s.sz || 0) > 0.9) : (s.type === '二重' || s.type === 'きく' || (s.sz || 0) > 0.85) || !!s.solo, s.sty || s.type, dist, !!s.solo);
     }
   }
   // ---- 時刻の 文字 ----

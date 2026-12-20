@@ -209,6 +209,7 @@
     geo.setAttribute('aInf', new THREE.Float32BufferAttribute(INF, 4));
     geo.setAttribute('aSp', new THREE.Float32BufferAttribute(SPC, 1));
     geo.computeBoundingSphere();
+    var NBULB = POS.length / 3; POS = COL = INF = SPC = null; // 2026-12-21 組み立ての材料は もう使わないので捨てる(スマホの記憶のため)
     var U = { uTime: { value: 0 }, uScale: { value: 800 }, uOn: { value: 0 }, uOnH: { value: -50 }, uZ0: { value: Z0 }, uWaveH: { value: -1e4 }, uSpark: { value: 0 }, uMinPx: { value: 1.5 }, uMaxPx: { value: 80 },
       uFogC: { value: new THREE.Color(0x0c1530) }, uFogN: { value: 260 }, uFogF: { value: 2200 } };
     var mat = new THREE.ShaderMaterial({
@@ -313,6 +314,6 @@
       var sa = U.uOn.value > 0 && above ? Math.max(0, Math.min(1, (SNR - dT) / 150)) : 0;
       snow.visible = sa > 0; SU.uA.value = sa; SU.uCam.value.copy(cp);
     }
-    return { night: night, tick: tick, count: POS.length / 3, star: starG, points: pts, snow: snow, dbg: function (tt, ot) { manual = tt === null ? null : { t: tt, on: ot }; }, info: function () { return { bulbs: POS.length / 3, on: U.uOn.value, onH: U.uOnH.value, snow: snow.visible }; } };
+    return { night: night, tick: tick, count: NBULB, star: starG, points: pts, snow: snow, dbg: function (tt, ot) { manual = tt === null ? null : { t: tt, on: ot }; }, info: function () { return { bulbs: POS.length / 3, on: U.uOn.value, onH: U.uOnH.value, snow: snow.visible }; } };
   } };
 })();

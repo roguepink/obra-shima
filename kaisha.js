@@ -136,7 +136,7 @@
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
     g.computeBoundingSphere();
     var m = new THREE.Mesh(g, mat); m.matrixAutoUpdate = false; m.updateMatrix(); m.name = name || this.name || '';
-    (parent || H.scene).add(m); S.tri += this.p.length / 9; return m;
+    (parent || H.scene).add(m); S.tri += this.p.length / 9; this.p = []; this.n = []; this.u = []; this.c = []; return m; // 2026-12-21 組み立ての材料は もう使わないので捨てる(スマホの記憶のため)
   };
   // 板(木目の UV: 横 = 長さ(m)・縦 = 高さ(m))
   function wuv(L0, L1, z0, z1, k) { k = k || 0.5; return [[L0 * k, z0 * k], [L1 * k, z0 * k], [L1 * k, z1 * k], [L0 * k, z1 * k]]; }
