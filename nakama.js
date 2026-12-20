@@ -344,7 +344,7 @@
     if (!PV.lab) { PV.lab = el('div', 'nkBuild', ''); PV.lab.setAttribute('aria-live', 'polite'); }
     return PV.cv;
   }
-  function pvDispose() { if (PV.d) { PV.d.traverse(function (o) { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); PV.d = null; } }
+  function pvDispose() { if (PV.d) { if (PV.d.parent) PV.d.parent.remove(PV.d); PV.d.traverse(function (o) { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); PV.d = null; } }
   function drawPreview(big) {   // 選んでいる間だけ 小さな描き場を作る(閉じたら すぐ捨てる)
     if (!A2 || !H || !PV.cv || !ui.panel || ui.panel.hidden) return;          // 閉じている間は 描き場を 作らない
     var T = H.THREE;
@@ -783,6 +783,7 @@
     state: function () { return { status: status, why: why, id: myId, ch: myCh, n: me.n, on: me.on, owner: owner, people: order.length, slots: slotIds.length, visible: !!(MESH && MESH.visible), server: SERVER }; },
     others: function () { return order.map(function (id) { var o = others[id]; return { id: id, n: o.n, l: o.l, slot: o.slot, cur: o.cur, d: o.d, amp: o.amp, hidden: !!hiddenIds[id], bubble: o.bb && !o.bb.hidden ? o.bb.textContent : '', tag: o.tag && o.tag.style.display !== 'none' }; }); },
     setMe: function (n, l) { var r = M.name(n, !!taishouKey()); if (!r.ok) return r; me.n = r.name; if (l) me.l = l; me.on = true; save(); if (ui.gate) setPanel(false); ui.gateDone = true; reconnect(); return r; },
+    pvCount: function () { return PV.sc ? PV.sc.children.length : 0; },   // 試し用: 見本の場面にいる人形の数(1 のはず)
     gate: function () { return !!ui.gate; },                       // 島に入るときの「姿を えらぶ」画面が 出ているか
     gateEnter: function (n) { return enterGate(n === undefined ? ui.gname : n); },
     chat: function (t) { lastChat = 0; return sendChat(t); },
