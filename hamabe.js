@@ -1719,10 +1719,15 @@
   // 2026-12-19 ノブさん「花火の音が全然よくない。パチパチの所も 変な機械音。イレブンラボで作って」
   //   → イレブンラボの効果音で作った 本物らしい音(sozai/hanabi_oto)。「音をつける」を押したときだけ 読みこむ。読めるまでは 前の音(パチパチなし)
   var OTO = { buf: {}, busy: 0, asked: false };
+  function otoFetch(u) {          // 2026-12-20 音のファイルを 読む。置けない所(Claude の島のページ)では 文字に直した写し(<名前>.b64.txt)を 読む
+    return fetch(u).then(function (r) { if (r.ok) return r.arrayBuffer(); throw new Error(u); }).catch(function () {
+      return fetch(u + '.b64.txt').then(function (r) { if (!r.ok) throw new Error(u); return r.text(); }).then(function (t) { var s = atob(t.replace(/\s/g, '')), a = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a.buffer; });
+    });
+  }
   function fwOtoLoad() {
     if (OTO.asked || !FW.ctx || !window.fetch) return; OTO.asked = true;
     ['don1', 'don2', 'don3', 'pachi', 'tooku'].forEach(function (nm) {
-      fetch('hanabi_oto/' + nm + '.mp3').then(function (r) { if (!r.ok) throw new Error(nm); return r.arrayBuffer(); }).then(function (ab) {
+      otoFetch('hanabi_oto/' + nm + '.mp3').then(function (ab) {
         var ok = function (b) { OTO.buf[nm] = b; }, ng = function (e) { console.warn('花火の音', nm, e); };
         try { var pr = FW.ctx.decodeAudioData(ab, ok, ng); if (pr && pr.then) pr.then(ok, ng); } catch (e) { ng(e); }   // 古い Safari は 返事が コールバックだけ
       }).catch(function (e) { console.warn('花火の音', e); });

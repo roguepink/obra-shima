@@ -257,12 +257,17 @@
   var OTO = { on: false, ctx: null, buf: null, loading: null };
   try { OTO.on = localStorage.getItem('obraOto') === '1'; } catch (e) {}   // 島で 音を つけた人(浜の「音をつける」・ここの「声あり」)は ずっと 音あり。つけていない人は 音なし(ノブさん 12-19)
   window.addEventListener('obra-oto', function (e) { OTO.on = !!(e.detail && e.detail.on); if (UI) document.querySelectorAll('.knOto').forEach(function (x) { x.textContent = otoLabel(); }); });
+  function otoFetch(u) {          // 2026-12-20 音のファイルを 読む。置けない所(Claude の島のページ)では 文字に直した写し(<名前>.b64.txt)を 読む
+    return fetch(u).then(function (r) { if (r.ok) return r.arrayBuffer(); throw new Error(u); }).catch(function () {
+      return fetch(u + '.b64.txt').then(function (r) { if (!r.ok) throw new Error(u); return r.text(); }).then(function (t) { var s = atob(t.replace(/\s/g, '')), a = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a.buffer; });
+    });
+  }
   function otoPrep() {                                  // ボタンを おした その時に 呼ぶ(iPhone は さわった時しか 音の準備が できない)
     if (!OTO.on || !CF['掛け声の声']) return;
     var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     if (!OTO.ctx) OTO.ctx = new AC();
     if (OTO.ctx.state === 'suspended') OTO.ctx.resume();
-    if (!OTO.buf && !OTO.loading) OTO.loading = fetch(CF['掛け声の声']).then(function (r) { return r.arrayBuffer(); }).then(function (ab) {
+    if (!OTO.buf && !OTO.loading) OTO.loading = otoFetch(CF['掛け声の声']).then(function (ab) {
       return new Promise(function (ok, ng) { OTO.ctx.decodeAudioData(ab, ok, ng); });
     }).then(function (b) { OTO.buf = b; }).catch(function (e) { console.warn('掛け声の声', e); OTO.loading = null; });
   }
@@ -316,7 +321,7 @@
         UI.cap.style.opacity = String(1 - ease((t - P.show - 0.6) / 0.6));
         var WORDS = KWORDS(), KT = KTIME(), n = 0;                                 // ノブさん 12-19「掛け声は メリークリスマス」。最後の言葉で パシャ
         for (var wi = 0; wi < WORDS.length; wi++) if (t >= P.shot + KT[wi]) n = wi + 1;
-        if (!voiced && t >= P.shot + (CF['掛け声の声の始まり'] || KT[0]) - 0.02) { voiced = true; otoPlay(0); }
+        var vs = P.shot + (CF['掛け声の声の始まり'] || KT[0]) - 0.02; if (!voiced && t >= vs) { if (otoPlay(0) || t > vs + 0.4) voiced = true; }   // 声の読みこみが 少し おくれても 0.4秒までは 待って 鳴らす
         if (n > 0 && n !== cdShown) {
           cdShown = n; var wd = String(WORDS[n - 1]); UI.cd.textContent = wd;
           UI.cd.style.fontSize = wd.length <= 2 ? '' : 'min(' + Math.round(88 / wd.length) + 'vw,' + Math.round(560 / wd.length) + 'px)';
