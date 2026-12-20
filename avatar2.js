@@ -176,7 +176,7 @@
   function build(T, L, opt) {
     var Q = opt && opt.lod ? 0.42 : 1, QS = function (n) { return Math.max(3, Math.round(n * Q)); };
     if (Q < 1) T = lodT(T, QS);   // 軽い形: 丸い部品の きざみを 全部へらす
-    var D = dims(L.body), s = D.s, P = new Parts(T), skin = SKINS[L.skin] || SKINS[0], hairC = HAIR_C[L.hairC] || HAIR_C[0];
+    var D = dims(L.body), s = D.s, P = new Parts(T), skin = SKINS[L.skin] || SKINS[0], hairC = (typeof L.hairC === 'string' && L.hairC.charAt(0) === '#') ? L.hairC : (HAIR_C[L.hairC] || HAIR_C[0]);   // '#' の色も そのまま 使える(作品のキャラ用 2026-12-21)
     var V = function (x, y, z) { return new T.Vector3(x, y, z); };
     function lathe(pts, col, seg, part, mat) { P.add(new T.LatheGeometry(pts.map(function (q) { return new T.Vector2(q[0], q[1]); }), seg || 20), col, [0, 0, 0], null, null, part, mat); }
     function ball(r, col, pos, scl, w, h, part, rot, mat) { P.add(new T.SphereGeometry(r, w || 12, h || 8), col, pos, rot || null, scl, part, mat); }

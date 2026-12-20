@@ -493,6 +493,7 @@
       if (!used) closePanel();
     });
     hud();
-    return { gc: GCEN, cas: CASI, state: function () { return ST; }, rooms: ROOMS, mato: function () { return MATO; }, game: function () { return GAME; }, organ: function () { return ORG; } };
+    return { gc: GCEN, cas: CASI, state: function () { return ST; }, save: save, coins: coins, spend: spend,   // save・coins・spend: 地上のゲーム広場(game_hiroba.js)も使う 2026-12-21
+      rooms: ROOMS, mato: function () { return MATO; }, game: function () { return GAME; }, organ: function () { return ORG; } };
   } };
 })();
