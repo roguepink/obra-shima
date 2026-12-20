@@ -42,6 +42,7 @@
     var L = A2.copy(A2.LOOKS[0]), v = K.d['見た目'] || {}, k; for (k in v) L[k] = v[k]; delete L.name;
     var dl = A2.doll(T, L, { pose: 'たつ', lod: true }), g = new T.Group(); g.add(dl);
     K.doll = dl; K.top = (dl.userData && dl.userData.top) || 1.2;
+    var sc = +K.d['大きさ'] || 1; if (sc !== 1) { dl.scale.multiplyScalar(sc); K.top *= sc; }   // 背の 高い人・低い人(剛士・三浦さんなど)
     return g;
   }
   function shadow() {
