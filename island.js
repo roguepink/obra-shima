@@ -1329,6 +1329,7 @@
         px = 2 * e.s * Math.max(_hs.x, _hs.y, _hs.z) * foc / d;
         if (px * px * o.count > 12) px = HOSO_PX;     // 1こは小さくても 数が多くて 集まると色や模様に見える物(花畑・飾り)は 描く
       } else {
+        if (!o.geometry.boundingSphere) { if (!o.geometry.attributes.position) continue; o.geometry.computeBoundingSphere(); }   // 2026-12-21 あとから できた形は まだ 大きさを 計っていないことがある(本番で ときどき 止まった)
         _hv.copy(o.geometry.boundingSphere.center).applyMatrix4(o.matrixWorld); _hs.setFromMatrixScale(o.matrixWorld);
         sz = e.r * Math.max(_hs.x, _hs.y, _hs.z); d = Math.max(1, _hv.distanceTo(cp) - sz); px = 2 * sz * foc / d;
       }
