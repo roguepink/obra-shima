@@ -263,8 +263,8 @@
     }
   }
   function leafMesh(list, size) {
-    var g = new THREE.IcosahedronGeometry(size || 1, 0), m = lam({ color: 0xffffff }), im = new THREE.InstancedMesh(g, m, list.length), mm = new THREE.Matrix4(), cc = new THREE.Color(), q = new THREE.Quaternion(), e = new THREE.Euler();
-    list.forEach(function (L, n) { e.set(n * 1.3, n * 0.7, n * 2.1); q.setFromEuler(e); mm.compose(new THREE.Vector3(L[0], L[2], -L[1]), q, new THREE.Vector3(L[3], L[3] * 0.8, L[3])); im.setMatrixAt(n, mm); cc.set(L[4]); im.setColorAt(n, cc); });
+    var fz = window.OBRA_kyotoFuzei, g = fz ? fz.leafGeo(THREE, fz.CELL.momiS) : new THREE.IcosahedronGeometry(size || 1, 0), m = fz ? fz.leafMat(THREE, true) : lam({ color: 0xffffff }), hk = fz ? (size || 1) * 1.45 : 1, im = new THREE.InstancedMesh(g, m, list.length), mm = new THREE.Matrix4(), cc = new THREE.Color(), q = new THREE.Quaternion(), e = new THREE.Euler();
+    list.forEach(function (L, n) { if (fz) e.set((n % 7 - 3) * 0.12, n * 2.4, (n % 5 - 2) * 0.12); else e.set(n * 1.3, n * 0.7, n * 2.1); q.setFromEuler(e); mm.compose(new THREE.Vector3(L[0], L[2], -L[1]), q, new THREE.Vector3(L[3] * hk, L[3] * 0.8 * hk, L[3] * hk)); im.setMatrixAt(n, mm); cc.set(L[4]); im.setColorAt(n, cc); });
     im.instanceColor.needsUpdate = true; im.castShadow = true; im.receiveShadow = true; scene.add(im); return im;
   }
   // もみじ(京都の町じゅうに散らす)

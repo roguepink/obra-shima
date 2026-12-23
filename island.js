@@ -351,7 +351,7 @@
       sh.fragmentShader = 'uniform sampler2D detail; varying vec2 vDW;\n' + sh.fragmentShader.replace('#include <map_fragment>',
         '#include <map_fragment>\n float dn = texture2D(detail, vDW / 2.7).r * 0.55 + texture2D(detail, vDW / 23.0).r * 0.45; diffuseColor.rgb *= 0.78 + 0.34 * dn;');
     };
-    var land = new THREE.Mesh(g, gm); land.receiveShadow = true; scene.add(land);
+    var land = new THREE.Mesh(g, gm); land.receiveShadow = true; land.name = 'shima-jimen'; scene.add(land);
 
     // 海(島の下の地面が透けて、浅い所は明るく見える)
     var wn = canvasTex(256, 256, function (gg, w, h) {

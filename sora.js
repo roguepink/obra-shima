@@ -37,6 +37,8 @@
     'uniform sampler2D map; uniform float off; uniform float vMax; uniform float mixLo; uniform float horB; uniform float gain; uniform float blur;',
     'uniform float plain; uniform vec3 horCol; uniform vec3 topCol; uniform vec3 fogCol; uniform vec3 glowCol; uniform vec3 sunDir; uniform float glowP; uniform float glowK; uniform float discK;',
     'varying vec3 vD;',
+    'vec3 yomu(float u, float sp, float vv){ return (texture2D(map, vec2(u - 2.0 * sp, vv)).rgb + 2.0 * texture2D(map, vec2(u - sp, vv)).rgb + 3.0 * texture2D(map, vec2(u, vv)).rgb',
+    '            + 2.0 * texture2D(map, vec2(u + sp, vv)).rgb + texture2D(map, vec2(u + 2.0 * sp, vv)).rgb) * (gain / 9.0); }',
     'void main(){',
     '  vec3 d = normalize(vD);',
     '  float az = atan(d.x, -d.z);',                         // 方角(北=0・東=+)
@@ -45,8 +47,8 @@
     '  float v = el / vMax;',
     '  float vv = clamp(v, 0.003, 0.997);',
     '  float sp = blur * vv * vv * vv * vv / max(cos(el), 0.12);',             // 上のほうは 横にぼかす(真上に向かって 雲がすじになって集まって見えないように)
-    '  vec3 img = (texture2D(map, vec2(u - 2.0 * sp, vv)).rgb + 2.0 * texture2D(map, vec2(u - sp, vv)).rgb + 3.0 * texture2D(map, vec2(u, vv)).rgb',
-    '            + 2.0 * texture2D(map, vec2(u + sp, vv)).rgb + texture2D(map, vec2(u + 2.0 * sp, vv)).rgb) * (gain / 9.0);',
+    '  vec3 img = yomu(u, sp, vv); float hs = min(u, 1.0 - u);',
+    '  if (hs < 0.05) img = mix(img, yomu(1.0 - u, sp, vv), 0.5 * smoothstep(0.05, 0.0, hs));',     // 2026-12-23 絵の左右のはしの 縦の線を消す(はしの近くだけ、反対のはしと まぜる)
     '  vec3 c = mix(img, topCol, smoothstep(mixLo, 1.0, v));',
     '  c = mix(c, mix(horCol, topCol, pow(clamp(v, 0.0, 1.0), 0.55)) * gain, plain);',            // 絵なし(夜の快晴): 地平線の色から てっぺんの色へ ぬるだけ(雲も オーロラも なし)            // 上は てっぺんの色へ
     '  c = mix(fogCol, c, smoothstep(-0.002, horB, el));',               // 地平線から下は 海の霧の色

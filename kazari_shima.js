@@ -511,10 +511,12 @@
         var t = (k + 0.5) / n;
         sides.forEach(function (o) {
           var x = a0[0] + dx * t + dy / Ls * o, y = a0[1] + dy * t - dx / Ls * o, z = H.ground ? H.ground(x, y) : hz(x, y);
-          B.s.add(geo('box'), M(x, y, z + 0.08, yaw, 0.4, 0.16, 0.4), C0.dark);
-          B.g.add(geo('box'), M(x, y, z + 0.55, yaw, 0.32, 0.78, 0.32), c);
-          B.s.add(geo('box'), M(x, y, z + 0.97, yaw, 0.42, 0.06, 0.42), C0.dark);
-          bulb(x, y, z + 1.1, c2, 0.42, 6);
+          // 2026-12-23 白い箱に見えていたので、細い木の枠と台をつけた(灯りは中から)
+          B.s.add(geo('box'), M(x, y, z + 0.04, yaw, 0.34, 0.1, 0.34), C0.dark);
+          B.g.add(geo('box'), M(x, y, z + 0.34, yaw, 0.21, 0.48, 0.21), [c[0] * 0.7, c[1] * 0.47, c[2] * 0.25]);
+          [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (q) { var a = q[0] * 0.12, b = q[1] * 0.12; B.s.add(geo('box'), M(x + a * Math.cos(yaw) - b * Math.sin(yaw), y - a * Math.sin(yaw) - b * Math.cos(yaw), z + 0.34, yaw, 0.03, 0.56, 0.03), C0.dark); });
+          B.s.add(geo('box'), M(x, y, z + 0.42, yaw, 0.235, 0.018, 0.235), C0.dark); B.s.add(geo('box'), M(x, y, z + 0.62, yaw, 0.31, 0.035, 0.31), C0.dark);
+          bulb(x, y, z + 0.36, c2, 0.5, 6);
         });
       }
     }
