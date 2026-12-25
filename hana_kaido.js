@@ -29,8 +29,19 @@
 
   if (!OFF && window.fetch) {
     fetch('hana_kaido.json').then(function (r) { if (!r.ok) throw new Error('hana_kaido.json'); return r.json(); })
-      .then(function (j) { CFG = j; prep(); if (H && !built) buildAll(); })
+      .then(function (j) { CFG = kisetsu(j); prep(); if (H && !built) buildAll(); })
       .catch(function (e) { console.error('花の街道の設計図', e); });
+  }
+
+  // 季節の店・見本(2026-12-26): 「季節」が "xmas" の店は クリスマスの間だけ、"xmas以外" は それ以外の時
+  function kisetsu(j) {
+    var x = !window.OBRA_KOYOMI || OBRA_KOYOMI.is('xmas');
+    j['お店'] = j['お店'].filter(function (s) { return !s['季節'] || (s['季節'] === 'xmas') === x; });
+    if (!x) {
+      Object.keys(j['見本']).forEach(function (k) { if (/xmas/.test(k)) delete j['見本'][k]; });
+      var Q = j['注文で聞くこと'] || {}; if (Q['どんな時']) Q['どんな時'] = Q['どんな時'].filter(function (t) { return t !== 'クリスマス'; }); if (Q['飾り']) Q['飾り'] = Q['飾り'].map(function (t) { return t === '雪(クリスマス)' ? '雪' : t; });
+    }
+    return j;
   }
 
   // ================= 小さな道具 =================
@@ -567,6 +578,8 @@
       c2.forEach(function (a) { var p = at2(a, -0.85); cyl(GN, p[0], p[1], zf, zf + 0.5, 0.32, 0.38, 6, col('#7a3b22'), true); [[0.5, 0.75, 1.0], [1.2, 0.6, 0.9], [1.85, 0.42, 0.75]].forEach(function (q) { cyl(GN, p[0], p[1], zf + q[0], zf + q[0] + q[2], q[1], 0.03, 8, col('#1f5a3a'), false); }); for (var k = 0; k < 9; k++) { var aa = k * 2.4, h = 0.6 + (k % 4) * 0.42, rr = 0.6 - (h - 0.5) * 0.22; ball(GN, p[0] + Math.cos(aa) * rr, p[1] + Math.sin(aa) * rr, zf + h, 0.07, 0.07, col(k % 2 ? '#c8202c' : '#e0b040')); } cyl(GN, p[0], p[1], zf + 2.6, zf + 2.85, 0.12, 0.0, 5, col('#ffd84a'), false); obC(p[0], p[1], 0.75); });
       // 戸口の上のリース
       var w = at2(0, -0.14); for (var k = 0; k < 14; k++) { var aa = k / 14 * Math.PI * 2; bush(GL, w[0] + ux * Math.cos(aa) * 0.42, w[1] + uy * Math.cos(aa) * 0.42, z0 + 2.45 + Math.sin(aa) * 0.42, 0.16, 0.26, col(k % 4 === 0 ? '#c8202c' : '#2f6b3a')); }
+    } else if (kind === '椿') {          // 冬: 戸口の両わきに 椿の鉢
+      c2.forEach(function (a) { var p = at2(a, -0.85); cyl(GN, p[0], p[1], zf, zf + 0.5, 0.34, 0.4, 8, col('#e9e2d2'), true); bush(GL, p[0], p[1], zf + 0.45, 0.55, 1.15, col('#2f5f3c')); for (var k = 0; k < 9; k++) { var aa = k * 2.4; bush(GL, p[0] + Math.cos(aa) * 0.42, p[1] + Math.sin(aa) * 0.42, zf + 0.7 + (k % 4) * 0.22, 0.13, 0.2, col(k % 3 ? '#c8324a' : '#f4f1ea')); } obC(p[0], p[1], 0.5); });
     } else if (kind === '風船') {
       c2.forEach(function (a, ai) { var p = at2(a, -0.9); cyl(GN, p[0], p[1], zf, zf + 0.25, 0.25, 0.25, 6, col('#577590'), true); for (var k = 0; k < 5; k++) { var aa = k * 1.3 + ai, bxp = p[0] + Math.cos(aa) * 0.45, byp = p[1] + Math.sin(aa) * 0.45, bz = zf + 2.4 + (k % 3) * 0.35; beam(GN, [p[0], p[1], zf + 0.25], [bxp, byp, bz - 0.3], 0.008, col('#eeeeee')); ball(GN, bxp, byp, bz, 0.28, 0.34, col(FL[k % FL.length]), true); cyl(GN, bxp, byp, bz - 0.38, bz - 0.33, 0.03, 0.05, 5, mul(col(FL[k % FL.length]), 0.8), false); } obC(p[0], p[1], 0.5); });
     } else if (kind === 'ハート') {

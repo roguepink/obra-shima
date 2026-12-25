@@ -588,10 +588,17 @@
   }
 
   // ---------- クリスマスの電球(町じゅう) ----------
+  var XMT = [];
+  function clearXmas() {        // 季節が変わったとき 電球とツリーを はずす
+    XMT.concat([XM]).forEach(function (m) { if (!m) return; scene.remove(m); if (m.geometry) m.geometry.dispose(); });
+    XMT = []; XM = null; for (var i = BLOCKS.length - 1; i >= 0; i--) if (BLOCKS[i].xmas) BLOCKS.splice(i, 1);
+  }
   function buildXmas() {
     var pos = [], cl = [], inf = [], rr = rnd(1225);
     function add(x, y, z, c, size, kind) { pos.push(x, z, -y); cl.push(c[0], c[1], c[2]); inf.push(size, rr(), kind || 0); }
-    var GOLD = col('#ffc56a'), WARM = col('#ffe0a8'), RED = col('#ff3b3b'), PAST = ['#ff8fb0', '#8fd0ff', '#ffe27a', '#a8ffb8', '#d8a8ff', '#ffb070'].map(col);
+    // 2026-12-26 クリスマスが終わっても 冬の灯りは残す。色は季節で(年末=金と白・お正月=紅白と金)。広場の大きなツリーは クリスマスだけ
+    var SEA = window.OBRA_KOYOMI ? OBRA_KOYOMI.now() : 'xmas', XMAS = SEA === 'xmas', OSH = SEA === 'oshougatsu';
+    var GOLD = col('#ffc56a'), WARM = col('#ffe0a8'), RED = col(XMAS || OSH ? '#ff3b3b' : '#fff4e0'), PAST = (XMAS ? null : OSH ? ['#ff5a4a', '#fff4e6', '#ffd27a', '#fff4e6'] : ['#ffc870', '#fff0d0', '#ffdc98', '#fff6e4']) || ['#ff8fb0', '#8fd0ff', '#ffe27a', '#a8ffb8', '#d8a8ff', '#ffb070'].map(col);
     function catenary(ax, ay, bx, by, z, sag, step, cf, size) {
       var L = Math.hypot(bx - ax, by - ay), n = Math.max(2, Math.round(L / step));
       for (var i = 0; i <= n; i++) { var t = i / n; add(ax + (bx - ax) * t, ay + (by - ay) * t, z - sag * 4 * t * (1 - t), cf(i), size); }
@@ -646,7 +653,7 @@
     // 青い迷路の町: 戸口のランタン(銅色と青緑)
     (W.houses || []).forEach(function (h, i) { var c = Math.cos(h[5]), s = Math.sin(h[5]); add(h[0] + (h[3] / 2 + 0.3) * s, h[1] - (h[3] / 2 + 0.3) * c, hT(h[0], h[1]) + 2.6, i % 3 ? col('#ff9a4a') : col('#5ae0d0'), 0.32, 2); });
     // 広場の大きなツリー
-    var trees = [[120, -395, 20], [-40, -300, 14], [-60, 250, 10], [-382, -282, 12]];
+    var trees = XMAS ? [[120, -395, 20], [-40, -300, 14], [-60, 250, 10], [-382, -282, 12]] : [];
     var tg = new G(), star = new G(), DG = col('#1f5a35');
     trees.forEach(function (T) {
       var x = T[0], y = T[1], hh = T[2], z0 = hT(x, y), R = hh * 0.36;
@@ -655,11 +662,11 @@
       for (var i = 0; i < 520; i++) { var t = i / 520, zz = z0 + 0.8 + t * hh * 0.92, rad = R * (1 - t * 0.95) + 0.1, a = t * Math.PI * 2 * 9; add(x + rad * Math.cos(a), y + rad * Math.sin(a), zz, i % 7 === 0 ? RED : (i % 3 ? GOLD : WARM), 0.17, 1); }
       for (i = 0; i < 70; i++) { var t2 = rr(), zz2 = z0 + 1 + t2 * hh * 0.85, rad2 = R * (1 - t2 * 0.95) * 0.98, a2 = rr() * 7; add(x + rad2 * Math.cos(a2), y + rad2 * Math.sin(a2), zz2, PAST[i % PAST.length], 0.45, 0); }
       for (i = 0; i < 5; i++) { var a3 = i / 5 * Math.PI * 2 + Math.PI / 2, a4 = a3 + Math.PI / 5; star.tri([x, y, z0 + hh + 1.3], [x + Math.cos(a3) * 1.6, y, z0 + hh + 1.3 + Math.sin(a3) * 1.6], [x + Math.cos(a4) * 0.65, y, z0 + hh + 1.3 + Math.sin(a4) * 0.65], [0, 0], [1, 0], [0, 1], col('#ffd860')); star.tri([x, y, z0 + hh + 1.3], [x + Math.cos(a3 - Math.PI / 5 * 2) * 0.65, y, z0 + hh + 1.3 + Math.sin(a3 - Math.PI / 5 * 2) * 0.65], [x + Math.cos(a3) * 1.6, y, z0 + hh + 1.3 + Math.sin(a3) * 1.6], [0, 0], [1, 0], [0, 1], col('#ffd860')); }
-      BLOCKS.push({ x: x, y: y, r: R * 0.9 });
+      BLOCKS.push({ x: x, y: y, r: R * 0.9, xmas: true });
     });
-    tg.mesh(new THREE.MeshLambertMaterial({ vertexColors: true }));
+    if (trees.length) XMT.push(tg.mesh(new THREE.MeshLambertMaterial({ vertexColors: true })));
     var sm = host.glow(new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0xffd050, emissiveIntensity: 0, side: THREE.DoubleSide }), 1.6); sm.userData.always = 0.35;
-    star.mesh(sm, false);
+    if (trees.length) XMT.push(star.mesh(sm, false));
     var g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('aCol', new THREE.Float32BufferAttribute(cl, 3));
@@ -749,11 +756,14 @@
     host = h; THREE = h.THREE; scene = h.scene; W = h.W; hT = h.hTerrain; CFG = W.machiCfg;
     if (!W.machi || !CFG) { console.warn('町の建物の図面がない'); return; }
     var t0 = performance.now();
-    var XM_ON = !window.OBRA_KOYOMI || OBRA_KOYOMI.is('xmas');   // クリスマスの電球と広場のツリーは こよみ(kazari.json)の季節だけ
+    var XM_ON = !window.OBRA_KOYOMI || OBRA_KOYOMI.fuyu();   // クリスマスの電球と広場のツリーは こよみ(kazari.json)の季節だけ
     [buildCanals, buildMachi, buildBridges, buildGondolas, buildCampanile, XM_ON ? buildXmas : null].filter(Boolean).forEach(function (f) { try { f(); } catch (e) { console.error('machi', f.name, e); } });
+    if (window.OBRA_KOYOMI && OBRA_KOYOMI.on) OBRA_KOYOMI.on(function () { clearXmas(); if (OBRA_KOYOMI.fuyu()) { buildXmas(); P.night(NV); } });
     P._ms = Math.round(performance.now() - t0);
   };
+  var NV = 0;
   P.night = function (n) {
+    NV = n;
     if (XM) { XM.material.uniforms.uOn.value = n; XM.visible = n > 0.01; }
     if (P._wm) { var k = Math.max(0, Math.min(1, n)); P._wm.color.setRGB(0.66 - 0.56 * k, 0.83 - 0.68 * k, 0.78 - 0.58 * k); P._wm.emissiveIntensity = 0.5 * (1 - k); }   // 夜の運河は 暗い水(上空から 水の形だけが光って見えないように。2026-11-30)
   };

@@ -34,7 +34,7 @@
     { key: 'hotaru', name: '蛍の川', sub: '水辺に 小さな 光が 舞う' },
     { key: 'obra', name: 'オブラ・エテルナ ── 終わらない工事', sub: '光の塔が 一段ずつ 積み上がっていく' },
     { key: 'nakama', name: '仲間がつどう', sub: '島の 東から 西から、光が 集まってくる' },
-    { key: 'yuki', name: '雪の夜', sub: '白い光が しんしんと 降りつもる' },
+    { key: 'yuki', name: '銀の月夜', sub: '月あかりの 空に、銀の 花が ひらく' },
     { key: 'wabi', name: '和火(わび) ── 花火師の心', sub: '昔ながらの 炭の色。そして 尺玉' },
     { key: 'taisetsu', name: '大切な人へ', sub: 'となりの人に ありがとうを' },
     { key: 'cho', name: '蝶の舞', sub: '色を 変えながら 蝶が 舞う' },
@@ -205,16 +205,16 @@
         for (k = 0; k < 7; k++) P(t + L - 4 + k * 0.12, 'botan', { u: k / 6, s: 0.85, h: 70, c: [CC[k], 'shiro'] });
         P(t + L - 2.8, 'tenmetsu', { u: 0.5, s: 1, h: 90, c: ['shiro', 'shiro'] });
       }],
-      // 11 雪の夜
+      // 11 銀の月夜(2026-12-25 もとは「雪の夜」。ノブさん「花火なのか 雪なのか 星なのか 分からない」→ 白い点滅が ゆっくり 落ちる玉を やめて、丸く ひらく 銀の花に)
       yuki: [function (t) {
         for (var k = 0; k < 7; k++) P(t + 1 + k * 4 + rr(0, 0.6), k % 2 ? 'yanagi' : 'senrin', { u: rr(0.2, 0.8), s: rr(0.7, 0.85), c: ['gin', 'shiro'] });
-        for (k = 0; k < 5; k++) P(t + 3 + k * 5.5, 'tenmetsu', { u: rr(0.1, 0.9), s: 0.45, h: rr(40, 55), c: ['gin', 'shiro'] });
+        for (k = 0; k < 5; k++) P(t + 3 + k * 5.5, 'botan', { u: rr(0.1, 0.9), s: 0.45, h: rr(40, 55), c: ['gin', 'sora'] });
       }, function (t, L) {
         for (var k = 0; k < 10; k++) P(t + 0.5 + k * 1.5, 'kiku', { u: rr(0.1, 0.9), s: rr(0.7, 0.9), c: ['gin', 'shiro'], ch: xmas && k % 3 === 0 ? [pick(['aka', 'midori']), 1.6] : null });
-        for (k = 0; k < 6; k++) P(t + 6 + k * 2.4, 'tenmetsu', { u: rr(0.1, 0.9), s: 0.6, c: ['shiro', 'shiro'] });
+        for (k = 0; k < 6; k++) P(t + 6 + k * 2.4, 'yae', { u: rr(0.1, 0.9), s: 0.7, c: ['gin', 'shiro'], ch: ['sora', 1.5] });
         for (k = 0; k < 4; k++) P(t + 15 + k * 2.5, 'rai', { u: rr(0.2, 0.8), s: 0.8, h: rr(45, 60) });
         for (k = 0; k < 3; k++) P(t + L - 3.4 + k * 0.2, 'kamuro', { u: 0.2 + k * 0.3, s: 0.95, c: ['gin', 'shiro'] });
-        P(t + L - 3, 'tenmetsu', { u: 0.5, s: 1, h: 60, c: ['shiro', 'shiro'] });
+        P(t + L - 3, 'kiku', { u: 0.5, s: 1, h: 60, c: ['gin', 'sora'] });
       }],
       // 12 和火 ── 花火師の心
       wabi: [function (t) {

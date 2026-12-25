@@ -37,7 +37,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 #menuBtn { pointer-events: auto; border-radius: 999px; padding: 9px 15px; font-size: 14px; font-weight: 700; color: var(--gold); }
 
 /* メニュー */
-#menu { position: absolute; right: max(12px, env(safe-area-inset-right)); top: calc(max(10px, env(safe-area-inset-top)) + 48px);
+#menu { position: absolute; z-index: 45; right: max(12px, env(safe-area-inset-right)); top: calc(max(10px, env(safe-area-inset-top)) + 48px);
   width: min(340px, calc(100vw - 24px)); max-height: calc(100% - 140px); overflow-y: auto; border-radius: 16px; padding: 12px 14px 14px; display: grid; gap: 12px; }
 #menu h3 { margin: 0 0 6px; font-size: 12px; color: var(--soft); font-weight: 500; letter-spacing: .08em; }
 .row { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -156,8 +156,8 @@ body.photo #skBtn { display: none; }
 </div>
 
 <div id="menu" class="glass" hidden>
-  <div><h3>時間</h3><div class="row" data-group="time">
-    <button type="button" data-time="day">昼</button><button type="button" data-time="sunset">夕方(春分・秋分)</button><button type="button" data-time="night">夜</button>
+  <div><h3>時間(入ったときは、いまの時刻の明るさ)</h3><div class="row" data-group="time">
+    <button type="button" id="jikanBtn" aria-pressed="true">いまの時刻</button><button type="button" data-time="day">昼</button><button type="button" data-time="sunset">夕方</button><button type="button" data-time="night">夜</button>
   </div></div>
   <div><h3>行き先(さわると、そこへ飛びます)</h3><div class="row" id="spots"></div></div>
   <div><h3>見かた</h3><div class="row" data-group="view">
@@ -199,7 +199,7 @@ body.photo #skBtn { display: none; }
 </div>
 
 
-<script>window.OBRA_OOKISA={"n":49,"s":4015373,"f":{"world.json":460405,"terrain.b64.txt":285496,"walk.png":40287,"ground.jpg":129481,"mini.jpg":12033,"minna/kukaku.json":1922,"minna/buildings.json":17,"tower.json":19076,"kyoto.json":1578,"umi.json":2319,"chika_kei.json":1074002,"chika.b64.txt":7872908}};</script>
+<script>window.OBRA_OOKISA={"n":52,"s":4108281,"f":{"world.json":460393,"terrain.b64.txt":285496,"walk.png":40287,"ground.jpg":129481,"mini.jpg":12033,"minna/kukaku.json":1922,"minna/buildings.json":17,"tower.json":20703,"kyoto.json":1577,"umi.json":2319,"chika_kei.json":1074002,"chika.b64.txt":7872908}};</script>
 <script>
 /* 2026-12-19 読み込みの進み具合(はじめの画面)。島のプログラムより先に動いて、
    ① 部品(プログラム)を受け取る ② 島の地図と地形を受け取る ③ 組み立てる の3つを、バー・%・あと何秒・いま何をしているか で見せる。
@@ -275,7 +275,7 @@ body.photo #skBtn { display: none; }
   };
   // ---- 待っている間に: 島の行き先(さわれる・「ここから はじめる」で 着いたら そこへ) ----
   var PL = [
-    ['tree', '🎄 まつりの岬', '世界一の 大きなクリスマスツリーが 立つ岬。夜は 光がいっぱいです。'],
+    ['tree', '🌲 まつりの岬', '島で いちばん 大きな木が 立つ岬。夜は 光がいっぱいです。'],
     ['tower', '🌳 巨大な木のタワー', '空までのびる 木のタワー。景色のエレベーターで 上まで のぼれます。'],
     ['cine', '🎬 地下の映画館', '山の 洞窟の奥に 鍾乳洞の町。ろうそくの明かりの 映画館があります。'],
     ['ugcasino', '🎰 メダルの大広間', '地下の大広間で メダルあそび。お金は かかりません。'],
@@ -283,7 +283,7 @@ body.photo #skBtn { display: none; }
     ['venezia', '🛶 ベネチアの運河', '水の上の町。運河ぞいを のんびり歩けます。'],
     ['yuuenchi', '🎡 あそびの島', '観覧車や 乗り物のある 遊園地の島。'],
     ['beach', '🏄 大きな砂浜', 'サーフィンの波が 寄せる 白い砂浜。'],
-    ['kyoto', '🍁 京都の坂', '石だたみの坂と 町家が続く 京都の町並み。'],
+    ['kyoto', '🍁 とわの都', '石だたみの坂と 町家が続く、情緒のある 都の町並み。'],
     ['', '👥 ほかの人と会う', '島に入ったら 右上の「ほかの人と会う」から。名前を決めると、同じ時間に来ている人と会えて、みんなで記念撮影もできます。']
   ];
   var mi = Math.floor(Math.random() * (PL.length - 1)), touched = false;
@@ -348,12 +348,14 @@ body.photo #skBtn { display: none; }
   <div><img src="chizu.jpg" alt="土台の島の地図(真上から)"><p id="fallbackMsg">この端末では 3D を表示できませんでした。島の地図をごらんください。</p></div>
 </div>
 
+<script src="hi_tameshi.js"></script>   <!-- 2026-12-26 日付の確かめ(?hi=12-31 のときだけ 働く) -->
 <script src="lib/three.min.js"></script>
 <script src="moyou_astc.js"></script>
 <script src="moyou.js"></script>
 <script src="casa_model.js"></script>
 <script src="minna.js"></script>
 <script src="xmas.js"></script>
+<script src="tower_nagare.js"></script>   <!-- 2026-12-26 タワーの「のぼる光」(年末・お正月) -->
 <script src="tower.js"></script>
 <script src="gake.js"></script>
 <script src="umi.js"></script>
@@ -372,6 +374,7 @@ body.photo #skBtn { display: none; }
 <script src="tree.js"></script>
 <script src="kazari_xmas.js"></script>
 <script src="tower_iriguchi.js"></script>
+<script src="kazari_wa.js"></script>   <!-- 2026-12-26 年末・お正月の 和の飾りの部品(kazari_shima.js が使う) -->
 <script src="kazari_shima.js"></script>
 <script src="hito.js"></script>
 <script src="machi.js"></script>

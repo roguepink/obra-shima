@@ -304,7 +304,7 @@
     // 伝言板の見出し
     r = SG.msgHead; g.fillStyle = '#2d4a3e'; g.fillRect(r[0], r[1], r[2], r[3]); g.fillStyle = '#f6efe0'; g.textAlign = 'center'; g.font = '800 34px ' + FONT; g.fillText('みんなの伝言板', r[0] + 128, r[1] + 52); g.font = '600 20px ' + FONTL; g.fillStyle = '#ffb3d1'; g.fillText('MESSAGE BOARD', r[0] + 128, r[1] + 94);
     // 見どころの矢印
-    [['arrowT', '木のタワー'], ['arrowX', 'クリスマスツリー'], ['arrowW', 'あそびの島']].forEach(function (q) {
+    [['arrowT', '木のタワー'], ['arrowX', '大きな木'], ['arrowW', 'あそびの島']].forEach(function (q) {
       r = SG[q[0]]; g.fillStyle = '#f3e3c0'; g.beginPath(); g.moveTo(r[0] + 4, r[1] + 6); g.lineTo(r[0] + r[2] - 60, r[1] + 6); g.lineTo(r[0] + r[2] - 4, r[1] + r[3] / 2); g.lineTo(r[0] + r[2] - 60, r[1] + r[3] - 6); g.lineTo(r[0] + 4, r[1] + r[3] - 6); g.closePath(); g.fill();
       g.fillStyle = '#3a2a1a'; g.font = '800 40px ' + FONT; g.textAlign = 'left'; g.fillText(q[1], r[0] + 24, r[1] + r[3] / 2 + 2);
     });

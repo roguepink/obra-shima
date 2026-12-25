@@ -400,9 +400,10 @@
     side.appendChild(btn('nkGo', '🎲 おまかせ', function () { me.l = A2.encode(A2.omakase()); PV.big = 1; drawPanel(); }));
     side.appendChild(el('p', 'nkNote', fold ? '下の 見本を さわると、その姿が 組み上がります。' : '見本を えらんで、下の「着せかえ」で 好きなところを 変えられます。'));
     top.appendChild(side); P.appendChild(top);
-    P.appendChild(el('h3', null, '見本から えらぶ(' + A2.LOOKS.length + '人)'));
+    P.appendChild(el('h3', null, '見本から えらぶ(' + A2.LOOKS.filter(A2.kisetsuOK).length + '人)'));
     var g = el('div', 'nkMihon');
     A2.LOOKS.forEach(function (Lk, i) {
+      if (!A2.kisetsuOK(Lk)) return;
       var b = btn('', '', function () { var c = A2.copy(Lk); delete c.name; me.l = A2.encode(c); PV.big = 1; drawPanel(); });
       b.style.backgroundPosition = ((i % 6) * 20) + '% ' + (Math.floor(i / 6) * 20) + '%';
       b.setAttribute('aria-label', Lk.name); b.title = Lk.name; b.setAttribute('aria-pressed', A2.lookKey(Lk) === key ? 'true' : 'false'); g.appendChild(b);

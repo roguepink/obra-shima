@@ -1487,7 +1487,7 @@
       var P = jstParts(base + k * 86400e3), tag = pad2(P.m) + '-' + pad2(P.d), id = P.y + '-' + tag;
       out.push({ id: id + ' n', kind: 'nightly', start: slotMs(P.y, P.m, P.d, F['毎晩']['時']), dur: F['毎晩']['秒'], name: '夜の花火', hhmm: F['毎晩']['時'] });
       if (P.dow === 6) out.push({ id: id + ' s', kind: 'sat', start: slotMs(P.y, P.m, P.d, F['土曜']['時']), dur: F['土曜']['秒'], name: '土曜の長い花火', hhmm: F['土曜']['時'] });
-      (F['特別の日'] || []).forEach(function (sp) { if (sp['月日'] === tag) out.push({ id: id + ' x' + sp['時'], kind: 'special', start: slotMs(P.y, P.m, P.d, sp['時']), dur: sp['秒'], name: sp['名前'], hhmm: sp['時'], xmas: tag.indexOf('12-') === 0 }); });
+      (F['特別の日'] || []).forEach(function (sp) { if (sp['月日'] === tag) out.push({ id: id + ' x' + sp['時'], kind: 'special', start: slotMs(P.y, P.m, P.d, sp['時']), dur: sp['秒'], name: sp['名前'], hhmm: sp['時'], xmas: tag.indexOf('12-') === 0 && tag <= '12-25' }); });
     }
     out.sort(function (a, b) { return a.start - b.start; }); return out;
   }
@@ -1721,7 +1721,7 @@
   }
   // 2026-12-19 ノブさん「花火の音が全然よくない。パチパチの所も 変な機械音。イレブンラボで作って」
   //   → イレブンラボの効果音で作った 本物らしい音(sozai/hanabi_oto)。「音をつける」を押したときだけ 読みこむ。読めるまでは 前の音(パチパチなし)
-  var OTO = { buf: {}, busy: 0, asked: false };
+  var OTO = { buf: {}, on: [], asked: false };
   function otoFetch(u) {          // 2026-12-20 音のファイルを 読む。置けない所(Claude の島のページ)では 文字に直した写し(<名前>.b64.txt)を 読む
     return fetch(u).then(function (r) { if (r.ok) return r.arrayBuffer(); throw new Error(u); }).catch(function () {
       return fetch(u + '.b64.txt').then(function (r) { if (!r.ok) throw new Error(u); return r.text(); }).then(function (t) { var s = atob(t.replace(/\s/g, '')), a = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a.buffer; });
@@ -1736,11 +1736,34 @@
       }).catch(function (e) { console.warn('花火の音', e); });
     });
   }
-  function fwPlay(nm, vol, rate, cut, at) {
-    var c = FW.ctx, b = OTO.buf[nm]; if (!c || !b || OTO.busy > 10) return false;   // 重なりすぎると スマホが ざらつくので 10こまで
-    var src = c.createBufferSource(), lp = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime + (at || 0);
+  // 2026-12-25 ノブさん「ドーンを もう少し しっかりした音に。大きい花火は 必ず 音が(少し遅れて)鳴るように」
+  //   しらべて分かった 鳴らなかった わけ: ① 大きい玉の音(don3)は 98% が 120Hz より低い音で、スマホの小さなスピーカーでは ほとんど 聞こえない
+  //   ② 音が 10こ 重なると、大きい玉の音も いっしょに 捨てていた。
+  //   → ① 低い音に「倍音」を 足して(ひずませて)小さなスピーカーでも 太く 聞こえるように + 胴鳴り(don1)を 重ねる  ② 大きい玉は 必ず 鳴らす(いっぱいなら 古い 小さい音を 止めて 席を ゆずる)
+  //   さいごに まとめて 音の大きさを ととのえる(コンプレッサー)ので、フィナーレで 重なっても 割れない。
+  function fwBus(c) {
+    if (c._fwBus) return c._fwBus;
+    var bus = c.createGain(), cp = c.createDynamicsCompressor(), out = c.createGain();
+    cp.threshold.value = -14; cp.knee.value = 10; cp.ratio.value = 6; cp.attack.value = 0.004; cp.release.value = 0.28; out.gain.value = 0.86;
+    bus.connect(cp); cp.connect(out); out.connect(c.destination);
+    var n = 1025, cv = new Float32Array(n); for (var i = 0; i < n; i++) { var x = i / (n - 1) * 2 - 1; cv[i] = Math.tanh(3.2 * x + 0.35) - Math.tanh(0.35); }   // 少し かたよらせて 2倍・3倍の 高さの音も 作る
+    c._fwCurve = cv; return (c._fwBus = bus);
+  }
+  function fwPlay(nm, vol, rate, cut, at, big, futo) {   // big: 必ず 鳴らす / futo: 倍音で 太くする
+    var c = FW.ctx, b = OTO.buf[nm]; if (!c || !b) return false;
+    var L = OTO.on || (OTO.on = []);
+    if (L.length > 10) {                                  // 重なりすぎると スマホが ざらつく
+      if (!big) return false;
+      var o = null; for (var i = 0; i < L.length; i++) if (!L[i].big) { o = L[i]; break; }        // 小さい音から ゆずる
+      if (!o && L.length > 17) o = L[0];
+      if (o) { L.splice(L.indexOf(o), 1); try { o.g.gain.setTargetAtTime(0, c.currentTime, 0.03); o.s.stop(c.currentTime + 0.15); } catch (e) { } }
+    }
+    var src = c.createBufferSource(), lp = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime + (at || 0), bus = fwBus(c);
     src.buffer = b; src.playbackRate.value = rate; lp.type = 'lowpass'; lp.frequency.value = cut; g.gain.value = vol;
-    src.connect(lp); lp.connect(g); g.connect(c.destination); OTO.busy++; src.onended = function () { OTO.busy--; };
+    src.connect(lp);
+    if (futo) { var ws = c.createWaveShaper(), hp = c.createBiquadFilter(), hg = c.createGain(), l2 = c.createBiquadFilter(); l2.type = 'lowpass'; l2.frequency.value = 900; ws.curve = c._fwCurve; hp.type = 'highpass'; hp.frequency.value = 110; hg.gain.value = futo; lp.connect(ws); ws.connect(hp); hp.connect(l2); l2.connect(hg); hg.connect(g); }
+    lp.connect(g); g.connect(bus);
+    var me = { s: src, g: g, big: !!big }; L.push(me); src.onended = function () { var k = L.indexOf(me); if (k >= 0) L.splice(k, 1); };
     src.start(t); return true;
   }
   function fwBoom(vol, big, ty, dist, solo) {
@@ -1749,8 +1772,11 @@
       // 2026-12-21 ノブさん「花火の音が 安っぽい。ドーンを 強く。シャーンは 合わないので なくていい。最後に 小さく パチパチ」
       //   → ドーンは 低い音を 強めた 3種(遠いほど 高い音が 消える)。ぱちぱちの玉と「1本だけ」の玉の あとだけ 小さく パチパチ
       var far = clamp((dist - 150) / 600, 0, 1), cut = lerp(9000, 1800, far), rr = 0.9 + Math.random() * 0.14;
-      var nm = big ? (Math.random() < 0.5 ? 'don3' : 'don2') : (Math.random() < 0.5 ? 'don1' : 'don2');
-      fwPlay(nm, vol * (big ? 3.2 : 2.6), big ? rr * 0.9 : rr, cut, 0);
+      if (big) {                       // ドーン = 地ひびき(低い音+倍音) と 胴鳴り。0.03秒 ずらして 厚みを 出す
+        var bv = Math.max(vol, 0.09);   // 遠くても 大きい玉は かならず 聞こえる 大きさ
+        fwPlay(OTO.buf.don3 && Math.random() < 0.6 ? 'don3' : 'don2', bv * 3.4, rr * 0.92, cut, 0, true, 0.75);
+        fwPlay('don1', bv * 2.4, rr * 0.84, Math.max(2600, cut), 0.03, true, 0.35);
+      } else fwPlay(Math.random() < 0.5 ? 'don1' : 'don2', vol * 2.6, rr, cut, 0, false, 0.3);
       var pk = ty === 'ぱちぱち' ? 0.75 : (solo ? 0.4 : 0);
       if (pk && OTO.buf.pachi) fwPlay(Math.random() < 0.5 || !OTO.buf.pachi2 ? 'pachi' : 'pachi2', vol * pk, 0.92 + Math.random() * 0.12, lerp(9000, 3500, far), 0.9 + Math.random() * 0.5);
       return;
@@ -1761,7 +1787,9 @@
     var o = c.createOscillator(), og = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(95, t); o.frequency.exponentialRampToValueAtTime(34, t + 0.5); og.gain.setValueAtTime(0.0001, t); og.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol * 0.8), t + 0.03); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.7);
     o.connect(og); og.connect(c.destination); o.start(t); o.stop(t + 0.8);
   }
+  function fwBig(s) { return s.snd ? (s.snd === 'big' || s.snd === 'rai' || s.snd === 'sanjaku' || (s.snd === 'mid' && (s.sz || 0) >= 0.7)) || !!s.solo : (s.type === '二重' || s.type === 'きく' || (s.sz || 0) > 0.85) || !!s.solo; }   // 大きい玉か(必ず しっかり 鳴らす)
   function fwSoundTick(T) {
+    if (FW.sound && FW.ctx && FW.ctx.state !== 'running' && FW.ctx.state !== 'closed' && Math.abs(T - (FW.ctxT == null ? -99 : FW.ctxT)) > 2) { FW.ctxT = T; try { FW.ctx.resume(); } catch (e) { } }   // 電話や 別のアプリで 止まった音を もどす
     if (!FW.loaded) return; var sh = FW.loaded.shells, cp = H.camera.position, vol = CFG['花火']['音']['大きさ'], sp = CFG['花火']['音']['音のとどく速さ(m/s)'];
     var la = FW.loaded.lau || [];          // ヒュー(1本だけ 上がる玉と 三尺玉)。打ち上げた ときに 鳴らす(遠いぶん おくれて とどく)
     while (FW.hp < la.length && la[FW.hp].tb - la[FW.hp].rise <= T) {
@@ -1770,7 +1798,7 @@
       fwPlay(Math.random() < 0.5 || !OTO.buf.hyuu2 ? 'hyuu1' : 'hyuu2', hv, (0.85 + Math.random() * 0.2) * Math.min(1.25, Math.max(0.8, 2.4 / Math.max(0.8, h.rise))), lerp(9000, 3000, clamp((hd - 150) / 600, 0, 1)), hw);
     }
     while (FW.ptr < sh.length && sh[FW.ptr].tb <= T) {
-      var s = sh[FW.ptr++]; if (!FW.sound || !FW.ctx || T - s.tb > 1.2) continue;
+      var s = sh[FW.ptr++]; if (!FW.sound || !FW.ctx || T - s.tb > (fwBig(s) ? 2.5 : 1.2)) continue;
       if (s.snd === 'none') continue;
       var dist = Math.hypot(cp.x - s.cx, cp.y - s.cz, cp.z + s.cy), delay = dist / sp, v = vol * clamp(70 / Math.max(40, dist), 0.12, 0.7), wait = Math.max(0, delay * 1000 - (T - s.tb) * 1000);
       if (s.snd === 'taki') {          // ナイアガラ: ぱちぱちを 流れている間 くり返す
@@ -1779,7 +1807,7 @@
       }
       if (s.snd === 'small') v *= 0.45; else if (s.snd === 'rai') v *= 1.5; else if (s.snd === 'sanjaku') { v *= 2.2; (function (v3, ds) { setTimeout(function () { if (FW.sound) fwBoom(v3, true, 'しだれ', ds); }, wait + 140); })(v * 0.8, dist); }
       if (s.solo) v *= 1.25;               // 1本だけの玉は いちばん 大きく ドーン
-      (function (v2, big, ty, ds, so) { setTimeout(function () { if (FW.sound) fwBoom(v2, big, ty, ds, so); }, wait); })(v, s.snd ? (s.snd === 'big' || s.snd === 'rai' || s.snd === 'sanjaku' || (s.sz || 0) > 0.9) : (s.type === '二重' || s.type === 'きく' || (s.sz || 0) > 0.85) || !!s.solo, s.sty || s.type, dist, !!s.solo);
+      (function (v2, big, ty, ds, so) { setTimeout(function () { if (FW.sound) fwBoom(v2, big, ty, ds, so); }, wait); })(v, fwBig(s), s.sty || s.type, dist, !!s.solo);
     }
   }
   // ---- 時刻の 文字 ----
@@ -1831,7 +1859,7 @@
   }
   function fwStartPick(which) {
     var now = Date.now(), st = showState(now); if (st.cur) return false;          // みんなの花火の間は えらべない(みんなで 見る)
-    var xmas = new Date(now + 9 * 3600e3).getUTCMonth() === 11, id = 'mine' + now, full, shells, dur, name, lead = 3;
+    var jx = new Date(now + 9 * 3600e3), xmas = jx.getUTCMonth() === 11 && jx.getUTCDate() <= 25, id = 'mine' + now, full, shells, dur, name, lead = 3;
     if (which === 'one') {
       dur = CFG['花火']['ためし打ち']['秒']; name = 'ためし打ち'; shells = genShow(hashStr(id), dur, 'test', CFG['花火']['ためし打ち']['玉の数']);
     } else {

@@ -1262,9 +1262,17 @@
       return false;
     }
     // ================= クリスマスのイルミネーション(xmas.js・夜だけ光る) =================
-    var XMAS = null;
-    if (window.OBRA_xmas && TD['クリスマスのイルミネーション'] && (!window.OBRA_KOYOMI || OBRA_KOYOMI.is('xmas'))) {   // こよみ(kazari.json)でクリスマスの季節だけ
-      try { XMAS = OBRA_xmas.build(host, { cfg: TD['クリスマスのイルミネーション'], C: C, R: R, XYh: XYh, Z0: Z0, HTOP: HTOP, HTIP: HTIP, BOUT: BOUT, TX: TX, TY: TY, rnd: K.rnd, evAng: evAng, nearGap: nearGap, floors: FLOORS, branches: BR, districts: DIST, subs: SUBS, deco: DECO }); } catch (e) { console.error('xmas', e); }
+    // 2026-12-26 季節で 部品を かえる: クリスマス = xmas.js / 年末・お正月 = tower_nagare.js(下から上へ のぼる光)。島に居るまま 季節が変わったら その場で 入れかえる
+    var XMAS = null, NNOW = 0;
+    function lightUp() {
+      if (XMAS && XMAS.dispose) XMAS.dispose(); XMAS = null;
+      var n = window.OBRA_KOYOMI ? OBRA_KOYOMI.now() : 'xmas', NG = (TD['のぼる光'] || {})[n], cfg = n === 'xmas' ? TD['クリスマスのイルミネーション'] : NG, part = n === 'xmas' ? window.OBRA_xmas : window.OBRA_nagare;
+      if (!cfg || !part) return;
+      try { XMAS = part.build(host, { cfg: cfg, C: C, R: R, XYh: XYh, Z0: Z0, HTOP: HTOP, HTIP: HTIP, BOUT: BOUT, TX: TX, TY: TY, rnd: K.rnd, evAng: evAng, nearGap: nearGap, floors: FLOORS, branches: BR, districts: DIST, subs: SUBS, deco: DECO }); XMAS.night(NNOW); } catch (e) { console.error('タワーの灯り', e); }
+    }
+    lightUp();
+    if (window.OBRA_KOYOMI && OBRA_KOYOMI.on) OBRA_KOYOMI.on(lightUp);
+    if (!window.OBRA_KOYOMI || OBRA_KOYOMI.fuyu()) {
       // 夜は 幹と床の木が 電球の光で あたたかく照らされる
       [[M.mk, T.mk, 0.09], [M.deck, T.deck, 0.06]].forEach(function (q) { if (!q[0]) return; q[0].emissive = new THREE.Color(0xffa45a); q[0].emissiveMap = q[1] || null; q[0].emissiveIntensity = 0; q[0].needsUpdate = true; K.NIGHT.push([q[0], q[2]]); });
     }
@@ -1277,7 +1285,7 @@
         if (inT && !lastIn && host.hint && !ride && !inShop) host.hint('木組みのタワー ・ ' + Math.round(p.g - Z0) + 'm');
         lastIn = inT;
       },
-      night: function (n) { beacon.intensity = 2.5 * n; if (XMAS) XMAS.night(n); },
+      night: function (n) { NNOW = n; beacon.intensity = 2.5 * n; if (XMAS) XMAS.night(n); },
       xmas: function () { return XMAS; },
       info: function () { return { floors: FLOORS.map(function (f) { return [f.h, f.places.length, f.shops.length]; }), Z0: Z0, ride: !!ride, shops: SH.length, inner: INN.length, branches: BR.length, deco: DECO.length, ties: TIES.length, subs: SUBS.length }; },
       floors: FLOORS, stairH: STH, Z0: Z0, R: R, C: C, XYh: XYh, evPos: evPos, evAng: evAng, branches: BR, districts: DIST, subs: SUBS, ties: TIES, deco: DECO, go: function (i, fast) { go(FLOORS[i], fast); }, stairGo: function (i) { stGo(STOPS[i]); }, stairState: function () { return stR ? { s: stR.s, t: stR.t } : null; }, stairOn: function () { return stOn(host.getPos()); }, stairStop: function () { stStop(); }, fast: function () { if (ride) ride.fast = true; }, riding: function () { return ride ? { h: ride.h, v: ride.v } : null; }, TX: TX, TY: TY,

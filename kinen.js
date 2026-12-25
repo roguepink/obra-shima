@@ -251,8 +251,11 @@
   var TRIP = null, SNAP = null, LAYERS = null;
   // 時間割(秒): 0 暗くなる → 0.7 ステージ → 1.5〜 列ごとに みんな → アバター → 3・2・1 → パシャ
   // 掛け声: 言葉と、パシャの何秒前に出すか(声の録音と そろえてある。dougu/kinen_koe.py)
-  function KWORDS() { return CF['掛け声'] && CF['掛け声'].length ? CF['掛け声'] : ['3', '2', '1']; }
-  function KTIME() { var w = KWORDS(), t = CF['掛け声の時間']; if (t && t.length === w.length) return t; var o = []; for (var i = 0; i < w.length; i++) o.push(-(w.length - i) * 0.7 + 0.35); return o; }
+  // 2026-12-26 季節で変える(kinen.json「季節の掛け声」)。声の録音は メリークリスマス だけなので、ほかの季節は 文字だけ
+  function KSEA() { return (CF['季節の掛け声'] || {})[window.OBRA_KOYOMI ? OBRA_KOYOMI.now() : 'なし'] || CF; }
+  function KKOE() { return KSEA()['掛け声の声']; }
+  function KWORDS() { var s = KSEA(); return s['掛け声'] && s['掛け声'].length ? s['掛け声'] : ['3', '2', '1']; }
+  function KTIME() { var w = KWORDS(), t = KSEA()['掛け声の時間']; if (t && t.length === w.length) return t; var o = []; for (var i = 0; i < w.length; i++) o.push(-(w.length - i) * 0.7 + 0.35); return o; }
   // ---------- 声(島の 音を つけた人だけ。はじめは 音なし) ----------
   var OTO = { on: false, ctx: null, buf: null, loading: null };
   try { OTO.on = localStorage.getItem('obraOto') === '1'; } catch (e) {}   // 島で 音を つけた人(浜の「音をつける」・ここの「声あり」)は ずっと 音あり。つけていない人は 音なし(ノブさん 12-19)
@@ -263,16 +266,16 @@
     });
   }
   function otoPrep() {                                  // ボタンを おした その時に 呼ぶ(iPhone は さわった時しか 音の準備が できない)
-    if (!OTO.on || !CF['掛け声の声']) return;
+    if (!OTO.on || !KKOE()) return;
     var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     if (!OTO.ctx) OTO.ctx = new AC();
     if (OTO.ctx.state === 'suspended') OTO.ctx.resume();
-    if (!OTO.buf && !OTO.loading) OTO.loading = otoFetch(CF['掛け声の声']).then(function (ab) {
+    if (!OTO.buf && !OTO.loading) OTO.loading = otoFetch(KKOE()).then(function (ab) {
       return new Promise(function (ok, ng) { OTO.ctx.decodeAudioData(ab, ok, ng); });
     }).then(function (b) { OTO.buf = b; }).catch(function (e) { console.warn('掛け声の声', e); OTO.loading = null; });
   }
   function otoPlay(at) {                                // at = 何秒後に 鳴らすか
-    if (!OTO.on || !OTO.ctx || !OTO.buf) return false;
+    if (!OTO.on || !OTO.ctx || !OTO.buf || !KKOE()) return false;
     var src = OTO.ctx.createBufferSource(), g = OTO.ctx.createGain(); g.gain.value = 0.9; src.buffer = OTO.buf; src.connect(g); g.connect(OTO.ctx.destination);
     src.start(OTO.ctx.currentTime + Math.max(0, at)); return true;
   }
@@ -321,7 +324,7 @@
         UI.cap.style.opacity = String(1 - ease((t - P.show - 0.6) / 0.6));
         var WORDS = KWORDS(), KT = KTIME(), n = 0;                                 // ノブさん 12-19「掛け声は メリークリスマス」。最後の言葉で パシャ
         for (var wi = 0; wi < WORDS.length; wi++) if (t >= P.shot + KT[wi]) n = wi + 1;
-        var vs = P.shot + (CF['掛け声の声の始まり'] || KT[0]) - 0.02; if (!voiced && t >= vs) { if (otoPlay(0) || t > vs + 0.4) voiced = true; }   // 声の読みこみが 少し おくれても 0.4秒までは 待って 鳴らす
+        var vs = P.shot + (KSEA()['掛け声の声の始まり'] || KT[0]) - 0.02; if (!voiced && t >= vs) { if (otoPlay(0) || t > vs + 0.4) voiced = true; }   // 声の読みこみが 少し おくれても 0.4秒までは 待って 鳴らす
         if (n > 0 && n !== cdShown) {
           cdShown = n; var wd = String(WORDS[n - 1]); UI.cd.textContent = wd;
           UI.cd.style.fontSize = wd.length <= 2 ? '' : 'min(' + Math.round(88 / wd.length) + 'vw,' + Math.round(560 / wd.length) + 'px)';
@@ -408,7 +411,7 @@
     UI.cd = el('div', 'cd'); UI.cd.setAttribute('aria-live', 'assertive'); UI.stage.appendChild(UI.cd);
     UI.flash = el('div', 'fl'); UI.stage.appendChild(UI.flash);
     UI.stage.appendChild(btn('sk', 'すぐ撮る ▶▶', function () { if (TRIP) TRIP.skip = true; }));
-    if (CF['掛け声の声']) { var ob = btn('sk knOto', otoLabel(), function () { otoToggle(ob); }); ob.style.right = 'auto'; ob.style.left = 'max(12px,env(safe-area-inset-left))'; ob.setAttribute('aria-pressed', OTO.on ? 'true' : 'false'); UI.stage.appendChild(ob); }
+    if (KKOE()) { var ob = btn('sk knOto', otoLabel(), function () { otoToggle(ob); }); ob.style.right = 'auto'; ob.style.left = 'max(12px,env(safe-area-inset-left))'; ob.setAttribute('aria-pressed', OTO.on ? 'true' : 'false'); UI.stage.appendChild(ob); }
     // できた写真
     UI.ov = el('div'); UI.ov.id = 'knOv'; UI.ov.hidden = true; UI.ov.setAttribute('role', 'dialog'); UI.ov.setAttribute('aria-label', 'みんなとの記念写真');
     var t = el('div', 'kt'); t.appendChild(el('b', null, '📸 みんなと記念撮影')); t.appendChild(btn('', '島にもどる ✕', close)); UI.ov.appendChild(t);
@@ -420,7 +423,7 @@
     var r2 = el('div', 'row');
     UI.save = btn('go', '保存する・送る', saveIt); r2.appendChild(UI.save);
     r2.appendChild(btn('', '🎆 もう一回 撮る', function () { if (!BUSY) { otoPrep(); trip(); } }));
-    if (CF['掛け声の声']) { var ob2 = btn('knOto', otoLabel(), function () { otoToggle(ob2); }); ob2.setAttribute('aria-pressed', OTO.on ? 'true' : 'false'); r2.appendChild(ob2); }
+    if (KKOE()) { var ob2 = btn('knOto', otoLabel(), function () { otoToggle(ob2); }); ob2.setAttribute('aria-pressed', OTO.on ? 'true' : 'false'); r2.appendChild(ob2); }
     UI.edit = btn('', '名前・見た目を かえる', function () { close(); if (window.OBRA_nakama && OBRA_nakama.openEdit) OBRA_nakama.openEdit(); });
     r2.appendChild(UI.edit); UI.ov.appendChild(r2);
     UI.ov.appendChild(el('p', 'note', 'この写真は あなたの端末の中だけで作っています(どこにも送りません)。保存できないときは、写真を長押しして「写真に保存」を選んでください。'));

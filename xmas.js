@@ -252,7 +252,7 @@
     var pts = new THREE.Points(geo, mat); pts.frustumCulled = false; pts.visible = false; pts.renderOrder = 5; scene.add(pts);
 
     // ================= 雪(タワーのまわりで、夜だけ) =================
-    var SN = X['雪'] || {}, SNN = g(SN, '数', 2600), SNR = g(SN, 'とどく所(m)', 900), BOX = 90, sp3 = [];
+    var SN = X['雪'] || {}, FURU = SN['降らす'] !== false, SNN = FURU ? g(SN, '数', 2600) : 1, SNR = g(SN, 'とどく所(m)', 900), BOX = 90, sp3 = [];
     for (var i3 = 0; i3 < SNN; i3++) sp3.push(rr() * BOX, rr() * BOX, rr() * BOX);
     var sgeo = new THREE.BufferGeometry(); sgeo.setAttribute('position', new THREE.Float32BufferAttribute(sp3, 3));
     var SU = { uTime: U.uTime, uCam: { value: new THREE.Vector3() }, uBox: { value: BOX }, uScale: U.uScale, uA: { value: 0 } };
@@ -312,7 +312,7 @@
       // 雪: タワーの近くで、地面より上にいるとき
       var cp = camera.position, dT = Math.hypot(cp.x - A.TX, -cp.z - A.TY), above = cp.y > hTerr(cp.x, -cp.z) - 1.5;
       var sa = U.uOn.value > 0 && above ? Math.max(0, Math.min(1, (SNR - dT) / 150)) : 0;
-      snow.visible = sa > 0; SU.uA.value = sa; SU.uCam.value.copy(cp);
+      snow.visible = FURU && sa > 0; SU.uA.value = sa; SU.uCam.value.copy(cp);
     }
     return { night: night, tick: tick, count: NBULB, star: starG, points: pts, snow: snow, dbg: function (tt, ot) { manual = tt === null ? null : { t: tt, on: ot }; }, info: function () { return { bulbs: POS.length / 3, on: U.uOn.value, onH: U.uOnH.value, snow: snow.visible }; } };
   } };

@@ -372,7 +372,7 @@
 
     var tagAt = scene.children.length, HOST;
     function tagNew(nm) { for (var ti = tagAt; ti < scene.children.length; ti++) if (!scene.children[ti].userData.bu) scene.children[ti].userData.bu = nm; tagAt = scene.children.length; }   // 確かめ用: どの部品が描いた物か(重さの調べ dougu/tests/zen_bunseki.py)
-    var NICE = { hito: '島の人たち', machi: '町並み', sora: '空', yama: '山の景色', med: '地中海の町', shima_xmas: 'クリスマスの飾り', kaisha: '島の会社', '区画読みこみ係': 'みんなの区画',
+    var NICE = { hito: '島の人たち', machi: '町並み', sora: '空', yama: '山の景色', med: '地中海の町', shima_xmas: '季節の飾り', kaisha: '島の会社', '区画読みこみ係': 'みんなの区画',
       'ゲンさん': '工事の人たち', 'タケさん': '工事の人たち', '1階': '島の会社', '2階': '島の会社', '落とし穴うめ': '地面の仕上げ', 'みんなと記念撮影': '記念撮影', 'なかま': 'ほかの人と会う しくみ' };
     function nice(nm) { nm = String(nm || '').replace(/[（(].*$/, ''); if (NICE[nm]) return NICE[nm]; return /[ぁ-んァ-ン一-龥]/.test(nm) ? nm : 'まわりの物'; }
     var steps = [
@@ -398,7 +398,7 @@
     });
     steps.push(['仕上げ(光と色を合わせています)…', function () {
       setupMini(miniImg);
-      setTime('day');
+      jikanAuto(true);          // 2026-12-25 入った瞬間は 今の時刻の明るさ(昼・夕方・夜)
       setView('walk');
       goSpot('cave');
       resize();
@@ -1089,6 +1089,29 @@
     mark('time', n);
   }
 
+  // ---------- 今の時刻に合わせる(2026-12-25 ノブさん「入った瞬間は 今の時間を そのまま 写して。夕方なら夕方、日が沈んだら暗く、20時に入れば夜」) ----------
+  //   日本時間で決める(花火も 日本時間の時計。だれが どこから見ても 同じ空)。日の出・日の入りは 東京の およその計算(1〜3分くらいの ずれ)。
+  //   昼 = 日の出 〜 日の入りの60分前 / 夕方 = そこから 日の入りの25分後まで / 夜 = それから 日の出まで。
+  //   メニューで 昼・夕方・夜を 選んだら、もう 自動では 変えない(「いまの時刻」を 押すと 自動に もどる)。
+  //   確かめ用: ?jikan=18:30 で その時刻に 入った ことにする。
+  var JIKAN = { auto: false, next: 0 };
+  function hinode(d) {                          // d = 日本時間に ずらした Date → [日の出, 日の入り](0時からの 分)
+    var n = Math.floor((Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - Date.UTC(d.getUTCFullYear(), 0, 0)) / 86400000), R = Math.PI / 180;
+    var B = 2 * Math.PI * (n - 81) / 364, eot = 9.87 * Math.sin(2 * B) - 7.53 * Math.cos(B) - 1.5 * Math.sin(B);   // 均時差(分)
+    var dec = 23.44 * R * Math.sin(2 * Math.PI * (284 + n) / 365), lat = 35.68 * R;
+    var h = Math.acos((Math.sin(-0.833 * R) - Math.sin(lat) * Math.sin(dec)) / (Math.cos(lat) * Math.cos(dec))) / R * 4;
+    var noon = 720 - (139.77 - 135) * 4 - eot; return [noon - h, noon + h];
+  }
+  function jikanName() {
+    var d = new Date(Date.now() + 9 * 3600e3), m = d.getUTCHours() * 60 + d.getUTCMinutes(), q = /[?&]jikan=(\d{1,2})(?::|%3A)?(\d{2})?/i.exec(location.search), s = hinode(d);
+    if (q) m = (+q[1]) * 60 + (+(q[2] || 0));
+    return m < s[0] || m >= s[1] + 25 ? 'night' : (m >= s[1] - 60 ? 'sunset' : 'day');
+  }
+  function jikanAuto(force) { JIKAN.auto = true; var n = jikanName(); if (force || n !== timeName) setTime(n); mark('time', n); markAuto(); }
+  function jikanPick(n) { JIKAN.auto = false; setTime(n); markAuto(); }       // 自分で えらんだ(花火の時間の「夜にする」も)
+  function markAuto() { var b = document.getElementById('jikanBtn'); if (b) b.setAttribute('aria-pressed', String(JIKAN.auto)); }
+  setInterval(function () { if (JIKAN.auto && jikanName() !== timeName) { var n = jikanName(); setTime(n); showHint({ day: '☀️ 朝になりました', sunset: '🌇 日が かたむいてきました', night: '🌙 日が 沈みました' }[n]); } }, 60000);
+
   // ---------- 歩く ----------
   var pos = { x: 0, y: 0, g: 0 }, yaw = 0, pitch = 0, eye = 1.6, camY = 0, run = false, view = 'walk';
   // みんなの区画(minna.js)から使う: いまの位置と、瞬間移動
@@ -1194,7 +1217,8 @@
   menuBtn.addEventListener('click', function () { menu.hidden = !menu.hidden; menuBtn.setAttribute('aria-expanded', String(!menu.hidden)); });
   menu.addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.time) setTime(b.dataset.time);
+    if (b.dataset.time) jikanPick(b.dataset.time);
+    if (b.id === 'jikanBtn') jikanAuto();
     if (b.dataset.view) setView(b.dataset.view);
     if (b.dataset.spot) { goSpot(b.dataset.spot); menu.hidden = true; menuBtn.setAttribute('aria-expanded', 'false'); }
     if (b.id === 'photoBtn') { menu.hidden = true; menuBtn.setAttribute('aria-expanded', 'false'); document.body.classList.add('photo'); showHint('画面写真をどうぞ。画面をさわると戻ります', true); }
@@ -1234,7 +1258,7 @@
   // 行き先ボタンを作る
   (function () {
     var box = document.getElementById('spots');
-    var NAMES = [['cave', '洞窟(到着口)'], ['tree', '🎄 まつりの岬(世界一のクリスマスツリー)'], ['miharashi', '🌅 見晴らしの岬(ツリー・タワー・山・夕日)'], ['photo', '記念写真の場所'], ['plaza', '屋台の広場'], ['street', '屋台通り'], ['mayor', 'プラサ・マヨール'], ['cafe', 'カフェ・エテルナ'], ['arena', '🏟 円形劇場(イベント会場)'], ['venezia', '🛶 ベネチアの運河'], ['shops', 'ベネチアの通り'], ['lisboa', '🟦 リスボンのロシオ広場'], ['barcelona', '🌳 バルセロナの並木道'], ['web', '🧺 世界の市場'], ['tulip', '🌷 風車とチューリップ畑'], ['abbey', '⛪ 岬の修道院'], ['hill', '見晴らしの丘'], ['sunrise', '朝日の浜'], ['tower', '🌳 巨大な木のタワー'], ['beach', '🏄 大きな砂浜(サーフィン)'], ['pier', '🌅 夕日の桟橋'], ['head', '🪨 崖の洞窟の迷路'], ['cine', '🎬 地下の映画館(鍾乳洞の入口)'], ['ugcine', '🍿 映画館の通り(上映中)'], ['ugarcade', '🎮 地底ゲームセンター'], ['ugcasino', '🎰 メダルの大広間'], ['ughall', '✨ 鍾乳洞の大空洞(光の天窓)'], ['ugbridge', '🌉 天空の石橋'], ['ugfall', '💦 白糸の滝と段々の池'], ['ugmound', '⛰ 見晴らしの岩山'], ['ugcrystal', '💎 巨大水晶の間'], ['ugsky', '🕳 光の天窓(山の上からのぞく)'], ['uglake', '💧 地底湖(浮かぶろうそく)'], ['kyoto', '🍁 京都の坂'], ['med', '🏛 地中海の坂の町'], ['paris', '🗼 パリの大通り'], ['yuuenchi', '🎡 あそびの島(遊園地)'], ['yuhiroba', '🎠 あそびの島 ・ にじの広場']];
+    var NAMES = [['cave', '洞窟(到着口)'], ['tree', '🌲 まつりの岬(島でいちばん大きな木)'], ['miharashi', '🌅 見晴らしの岬(大きな木・タワー・山・夕日)'], ['photo', '記念写真の場所'], ['plaza', '屋台の広場'], ['street', '屋台通り'], ['mayor', 'プラサ・マヨール'], ['cafe', 'カフェ・エテルナ'], ['arena', '🏟 円形劇場(イベント会場)'], ['venezia', '🛶 ベネチアの運河'], ['shops', 'ベネチアの通り'], ['lisboa', '🟦 リスボンのロシオ広場'], ['barcelona', '🌳 バルセロナの並木道'], ['web', '🧺 世界の市場'], ['tulip', '🌷 風車とチューリップ畑'], ['abbey', '⛪ 岬の修道院'], ['hill', '見晴らしの丘'], ['sunrise', '朝日の浜'], ['tower', '🌳 巨大な木のタワー'], ['beach', '🏄 大きな砂浜(サーフィン)'], ['pier', '🌅 夕日の桟橋'], ['head', '🪨 崖の洞窟の迷路'], ['cine', '🎬 地下の映画館(鍾乳洞の入口)'], ['ugcine', '🍿 映画館の通り(上映中)'], ['ugarcade', '🎮 地底ゲームセンター'], ['ugcasino', '🎰 メダルの大広間'], ['ughall', '✨ 鍾乳洞の大空洞(光の天窓)'], ['ugbridge', '🌉 天空の石橋'], ['ugfall', '💦 白糸の滝と段々の池'], ['ugmound', '⛰ 見晴らしの岩山'], ['ugcrystal', '💎 巨大水晶の間'], ['ugsky', '🕳 光の天窓(山の上からのぞく)'], ['uglake', '💧 地底湖(浮かぶろうそく)'], ['kyoto', '🍁 とわの都'], ['med', '🏛 地中海の坂の町'], ['paris', '🗼 パリの大通り'], ['yuuenchi', '🎡 あそびの島(遊園地)'], ['yuhiroba', '🎠 あそびの島 ・ にじの広場']];
     NAMES.forEach(function (n) { var b = document.createElement('button'); b.type = 'button'; b.dataset.spot = n[0]; b.textContent = n[1]; box.appendChild(b); });
     // みんなの区画と、そこに建った建物(データが読めてから足す)
     var addMinna = function () {
@@ -1547,7 +1571,7 @@
   var memTick = 0; setInterval(function () { memTick++; if (memTick < 30 || memTick % 4 === 0) { try { keiryou(); } catch (e) { console.error(e); } } }, 2500);
 
   // 確かめ用(自動チェックが使う)
-  window.__obra = { kuLog: function () { return KU_LOG; }, W: function () { return W; }, goSpot: goSpot, setTime: setTime, setView: setView, state: function () { return { x: pos.x, y: pos.y, g: pos.g, yaw: yaw, place: placeNow, view: view, time: timeName }; },
+  window.__obra = { kuLog: function () { return KU_LOG; }, W: function () { return W; }, goSpot: goSpot, setTime: jikanPick, jikan: jikanAuto, hinode: hinode, setView: setView, state: function () { return { x: pos.x, y: pos.y, g: pos.g, yaw: yaw, place: placeNow, view: view, time: timeName }; },
     walk: function (sec, mxv, myv) { move.x = mxv || 0; move.y = myv === undefined ? -1 : myv; setTimeout(function () { move.x = move.y = 0; }, sec * 1000); },
     look: function (y, p) { yaw = y; pitch = p || 0; },
     step: function (meters, side) { var fx = -Math.sin(yaw), fy = Math.cos(yaw), rx = Math.cos(yaw), ry = Math.sin(yaw), n = Math.ceil(Math.abs(meters) / 0.4), sd = side || 0;   // 確かめ用: 前へ meters 歩く

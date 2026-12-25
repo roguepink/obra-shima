@@ -87,10 +87,11 @@
     });
     return L;
   }
+  function kisetsuOK(L) { return L.hat !== 'サンタ' || !window.OBRA_KOYOMI || OBRA_KOYOMI.is('xmas'); }   // サンタの姿は クリスマスの間だけ 見本に出す(着ている人は そのまま)
   function lookKey(L) { return encode(L).join(','); }
   // おまかせ: 見本から1つ選び、髪の色・顔・小物を少し変える(合う色の中で)
   function omakase(rnd) {
-    rnd = rnd || Math.random; var L = copy(LOOKS[Math.floor(rnd() * LOOKS.length)]);
+    rnd = rnd || Math.random; var li = Math.floor(rnd() * LOOKS.length); if (!kisetsuOK(LOOKS[li])) li = (li + 1) % LOOKS.length; var L = copy(LOOKS[li]);
     if (rnd() < 0.5) L.hairC = Math.floor(rnd() * HAIR_C.length);
     if (rnd() < 0.5) L.face = OPT.face[Math.floor(rnd() * 3)];
     if (rnd() < 0.35) L.eye = Math.floor(rnd() * EYE_C.length);
@@ -103,7 +104,7 @@
   function faceGeo(T, B, seg) {
     var HR = B.faceAt.r, HY = B.faceAt.y, W = HR * 1.62, pg = new T.PlaneGeometry(W, W, seg, seg), p = pg.attributes.position;
     for (var i = 0; i < p.count; i++) {
-      var x = p.getX(i), y = p.getY(i) - HR * 0.1, yy = y / (HR * 1.02), k = headK(yy), ch = cheekK(yy), rx = HR * k * ch, rz = HR * k * 0.97, q = 1 - (x * x) / (rx * rx) - yy * yy;
+      var x = p.getX(i), y = p.getY(i) - HR * 0.1, yy = y / (HR * (y < 0 ? YDN : 1)), k = headK(yy), ch = cheekK(yy), rx = HR * k * ch, rz = HR * k * 0.95, q = 1 - (x * x) / (rx * rx) - yy * yy;
       p.setXYZ(i, x, y + HY, Math.sqrt(Math.max(0, q)) * rz + 0.0022);
     }
     return pg;
@@ -163,186 +164,221 @@
     o.LatheGeometry = function (pts, seg, ps, pl) { return new T.LatheGeometry(pts, QS(seg || 12), ps, pl); };
     return o;
   }
-  // 頭の形(y は -1〜1)。あごは 小さく、ほおは 少しふっくら。顔の板も 同じ形にそわせる。
-  function headK(y) { if (y >= 0) return 1; var k = 1 - 0.22 * y * y - 1.1 * Math.pow(Math.max(0, -y - 0.32), 2); return Math.max(0.18, k); }
-  function cheekK(y) { return (y < 0 && y > -0.75) ? 1 + 0.035 * Math.sin((-y) / 0.75 * Math.PI) : 1; }
+  // 頭の形(y は -1〜1)。2026-12-25 作り直し: ほおが ふっくら・あごは 小さく 丸い(デフォルメ)。顔の板も 同じ形にそわせる。
+  function headK(y) { if (y >= 0) return 1.03; var a = -y; return 1.03 + 0.05 * Math.sin(Math.min(1, a / 0.7) * Math.PI) - 0.62 * Math.pow(Math.max(0, a - 0.42), 2); }
+  function cheekK(y) { return 1; }
+  var YDN = 0.93;            // 頭の下半分の つぶし(あごを 短く = 子どもっぽく かわいい顔)
   function dims(body) {
-    // ふつう: 身長 約1.46m・約4.8頭身(かわいさ優先)。ちび: 約3頭身。
-    if (body === 'ちび') return { s: 0.8, HY: 0.92, HR: 0.16, NECK: 0.73, SH: 0.12, HIP: 0.4, ARM: 0.34 };
-    if (body === 'おとこ') return { s: 1.1, HY: 1.45, HR: 0.146, NECK: 1.245, SH: 0.19, HIP: 0.77, ARM: 0.57 };   // 大人の男の人: 約1.62m・肩はば広め・頭は小さめ
-    return { s: 1, HY: 1.235, HR: 0.152, NECK: 1.03, SH: 0.152, HIP: 0.64, ARM: 0.47 };
+    // 2026-12-25 ノブさん「かわいらしく、かっこよく」→ 頭を大きく(デフォルメ)。ふつう: 約2.8頭身・ちび: 約2.4頭身・おとこ: 約3.6頭身(すらっと)
+    if (body === 'ちび') return { s: 0.8, HY: 0.79, HR: 0.215, NECK: 0.575, SH: 0.098, HIP: 0.255, ARM: 0.25 };
+    if (body === 'おとこ') return { s: 1.04, HY: 1.315, HR: 0.208, NECK: 1.095, SH: 0.15, HIP: 0.6, ARM: 0.44 };
+    return { s: 1, HY: 1.05, HR: 0.245, NECK: 0.8, SH: 0.12, HIP: 0.385, ARM: 0.325 };
+  }
+  // 線にそって 太さを変えながら のばした形(うで・足・しっぽの髪・マフラー)。r: [半径 か [横, 奥]] の並び
+  function sweep(T, pts, r, R, up) {
+    var n = pts.length, pos = [], idx = [], V = T.Vector3, i, j, U = up || new V(0, 0, 1);
+    for (i = 0; i < n; i++) {
+      var tg = new V().subVectors(pts[Math.min(n - 1, i + 1)], pts[Math.max(0, i - 1)]).normalize();
+      var sd = new V().crossVectors(tg, U); if (sd.lengthSq() < 1e-6) sd.set(1, 0, 0); sd.normalize(); var o = new V().crossVectors(sd, tg).normalize();
+      var rr = r[i], a = rr.length ? rr[0] : rr, b = rr.length ? rr[1] : rr;
+      for (j = 0; j < R; j++) { var an = j / R * Math.PI * 2, c = Math.cos(an) * a, s = Math.sin(an) * b; pos.push(pts[i].x + sd.x * c + o.x * s, pts[i].y + sd.y * c + o.y * s, pts[i].z + sd.z * c + o.z * s); }
+    }
+    for (i = 0; i < n - 1; i++) for (j = 0; j < R; j++) { var p = i * R + j, q = i * R + (j + 1) % R; idx.push(p, p + R, q, q, p + R, q + R); }
+    for (j = 1; j < R - 1; j++) { idx.push(0, j, j + 1); var e = (n - 1) * R; idx.push(e, e + j + 1, e + j); }
+    var g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+  }
+  // 髪のひとかたまり: 頭を つつむ 1枚の殻。すそを「房」の並びで ぎざぎざに し、房ごとに 少し ふくらませる(板でなく 毛のたばに 見える)
+  //   locks: [まん中の角度(正面0・左+), はば, 毛先の高さ(頭の半径 = 1。まん中 0), 毛先を ずらす角度, 谷の高さ]
+  function hairShell(T, HR, C, locks, prof, rows, fine) {
+    var ph = [], i, j, k, L = locks.length;
+    locks.forEach(function (l, n) {
+      var a = l[0] - l[1] / 2, w = l[1], nx = locks[(n + 1) % L], pv = locks[(n + L - 1) % L];
+      var v0 = Math.max(l[4], pv[4]);                                     // となりと そろえる 谷の高さ
+      ph.push([a, v0, 0, 0]); if (fine) ph.push([a + w * 0.25, l[2] + (v0 - l[2]) * 0.42, 0.7, l[3] * 0.6]);
+      ph.push([a + w * 0.5, l[2], 1, l[3]]); if (fine) { var v1 = Math.max(l[4], nx[4]); ph.push([a + w * 0.75, l[2] + (v1 - l[2]) * 0.42, 0.7, l[3] * 0.6]); }
+    });
+    var N = ph.length, pos = [], idx = [], top = 1.1;
+    for (i = 0; i <= rows + 1; i++) for (k = 0; k < N; k++) {
+      var q = ph[k], inner = i > rows, s = inner ? 0.86 : i / rows, ye = q[1], tot = ye >= 0 ? Math.acos(Math.min(1, ye)) : Math.PI / 2 - ye;
+      var d = tot * (inner ? s : Math.pow(s, 0.92)), y, r;
+      if (d < Math.PI / 2) { y = Math.cos(d); r = Math.sin(d); } else { y = -(d - Math.PI / 2); r = prof(y, q[0]); }
+      var a2 = q[0] + q[3] * Math.pow(s, 2.2), vo = (inner ? 0.955 : top + (q[2] * 0.075 - 0.02) * Math.min(1, s * 1.6) * (1 - 0.5 * Math.pow(s, 6)));
+      if (!inner && i === rows) vo -= 0.035;                              // 毛先は 少し 内がわへ
+      var bk = y < -0.75 ? (y + 0.75) * 0.16 * Math.max(0, -Math.cos(a2)) : 0;    // 長い髪は 背中の うしろへ
+      pos.push(C.x + Math.sin(a2) * r * vo * HR, C.y + y * HR * (y > 0 ? vo : 1), C.z + (Math.cos(a2) * r * vo + bk) * HR);
+    }
+    for (i = 0; i <= rows; i++) for (k = 0; k < N; k++) { var a3 = i * N + k, b3 = i * N + (k + 1) % N; idx.push(a3, a3 + N, b3, b3, a3 + N, b3 + N); }
+    var g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+    // てっぺんの点(重なった点)の 向きを そろえる
+    var nn = g.attributes.normal; for (k = 0; k < N; k++) nn.setXYZ(k, 0, 1, 0);
+    return g;
   }
 
   function build(T, L, opt) {
-    var Q = opt && opt.lod ? 0.42 : 1, QS = function (n) { return Math.max(3, Math.round(n * Q)); };
-    if (Q < 1) T = lodT(T, QS);   // 軽い形: 丸い部品の きざみを 全部へらす
+    var lod = !!(opt && opt.lod), Q = lod ? 0.42 : 1, QS = function (n) { return Math.max(3, Math.round(n * Q)); };
+    if (lod) T = lodT(T, QS);   // 軽い形: 丸い部品の きざみを 全部へらす
     var D = dims(L.body), s = D.s, P = new Parts(T), skin = SKINS[L.skin] || SKINS[0], hairC = (typeof L.hairC === 'string' && L.hairC.charAt(0) === '#') ? L.hairC : (HAIR_C[L.hairC] || HAIR_C[0]);   // '#' の色も そのまま 使える(作品のキャラ用 2026-12-21)
     var V = function (x, y, z) { return new T.Vector3(x, y, z); };
-    function lathe(pts, col, seg, part, mat) { P.add(new T.LatheGeometry(pts.map(function (q) { return new T.Vector2(q[0], q[1]); }), seg || 20), col, [0, 0, 0], null, null, part, mat); }
+    function lathe(pts, col, seg, part, mat, sc) { P.add(new T.LatheGeometry(pts.map(function (q) { return new T.Vector2(q[0], q[1]); }), seg || 20), col, [0, 0, 0], null, sc || [1, 1, 0.86], part, mat); }
     function ball(r, col, pos, scl, w, h, part, rot, mat) { P.add(new T.SphereGeometry(r, w || 12, h || 8), col, pos, rot || null, scl, part, mat); }
-    function tube(a, b, ra, rb, col, part, seg, mat) {
-      var d = new T.Vector3().subVectors(b, a), len = d.length();
-      P.add(new T.CylinderGeometry(rb, ra, len, seg || 12, 1, false), col, [(a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2], new T.Quaternion().setFromUnitVectors(V(0, 1, 0), d.normalize()), null, part, mat);
-    }
-    var HY = D.HY, HR = D.HR, HIP = D.HIP, SH = D.SH, NK = D.NECK, i, j;
+    function tube(a, b, ra, rb, col, part, seg, mat) { P.add(sweep(T, [a, b], [ra, rb], QS(seg || 12)), col, [0, 0, 0], null, null, part, mat); }
+    function sw(pts, r, col, part, mat, seg, up) { P.add(sweep(T, pts, r, lod ? Math.max(5, QS(seg || 12)) : (seg || 12), up), col, [0, 0, 0], null, null, part, mat); }
+    function ring(r, t, col, pos, rot, scl, part, mat) { P.add(new T.TorusGeometry(r, t, lod ? 12 : 10, lod ? 24 : 26), col, pos, rot || [Math.PI / 2, 0, 0], scl, part, mat); }
+    var HY = D.HY, HR = D.HR, HIP = D.HIP, SH = D.SH, NK = D.NECK, i, j, T2 = L.top2 || '#fff7f0', TL = NK - HIP, man = L.body === 'おとこ';
+    var skirt = L.bot === 'スカート', shorts = L.bot === 'ショート';
+    function mixc(c, d, k) { return '#' + new T.Color(c).lerp(new T.Color(d), k).getHexString(); }
 
-    // ===== 足とくつ =====
+    // ===== 足とくつ(丸い 大きめのブーツ) =====
     [1, -1].forEach(function (sd) {
-      var pt = sd > 0 ? 1 : 2, x = sd * 0.062 * s, legC = L.bot === 'ズボン' ? L.botC : L.leg;
-      if (L.bot === 'ショート') ball(0.05 * s, L.botC, [x, HIP - 0.06 * s, 0], [1.25, 1.4, 1.2], 12, 8, pt, null, 3);
-      tube(V(x, HIP + 0.02, 0), V(x * 0.98, HIP * 0.5, 0.008), 0.06 * s, 0.042 * s, legC, pt, 14);
-      ball(0.043 * s, legC, [x * 0.98, HIP * 0.5, 0.008], null, 10, 7, pt);
-      tube(V(x * 0.98, HIP * 0.5, 0.008), V(x * 0.96, 0.085 * s, 0), 0.041 * s, 0.03 * s, legC, pt, 14);
-      ball(0.044 * s, legC, [x * 0.975, HIP * 0.36, -0.006 * s], [1, 1.9, 1.05], 12, 8, pt);   // ふくらはぎ
-      tube(V(x * 0.96, 0.16 * s, 0), V(x * 0.96, 0.03 * s, 0.004), 0.041 * s, 0.043 * s, L.shoe, pt, 12);
-      ball(0.046 * s, L.shoe, [x * 0.96, 0.042 * s, 0.03 * s], [0.95, 0.72, 1.45], 12, 8, pt);
-      P.add(new T.CylinderGeometry(0.05 * s, 0.05 * s, 0.012, 14), '#3a2a2a', [x * 0.96, 0.006, 0.022 * s], null, [0.95, 1, 1.5], pt);   // くつ底
-      tube(V(x * 0.96, 0.168 * s, 0), V(x * 0.96, 0.148 * s, 0), 0.046 * s, 0.046 * s, L.top2 || '#fff', pt, 12, 3);
+      var pt = sd > 0 ? 1 : 2, x = sd * (man ? 0.078 : 0.07) * s, legC = L.bot === 'ズボン' ? L.botC : L.leg, w = L.bot === 'ズボン' ? 1.18 : 1, BT = 0.15 * s;
+      sw([V(x, HIP + 0.03 * s, 0), V(x, HIP * 0.62, 0.004), V(x, BT - 0.01, 0)], [0.068 * s * w, (man ? 0.054 : 0.058) * s * w, (man ? 0.043 : 0.05) * s * w], legC, pt, 0, 12);
+      if (shorts) sw([V(x, HIP + 0.02 * s, 0), V(x * 1.04, HIP - 0.1 * s, 0.002)], [0.082 * s, 0.09 * s], L.botC, pt, 3, 14);
+      sw([V(x, BT + 0.012 * s, -0.002), V(x, BT * 0.55, 0), V(x, 0.03 * s, 0.006)], [0.062 * s, 0.06 * s, 0.066 * s], L.shoe, pt, 0, 12);
+      ball(0.07 * s, L.shoe, [x * 1.03, 0.046 * s, 0.04 * s], [0.98, 0.7, 1.4], 14, 9, pt);
+      P.add(new T.CylinderGeometry(0.071 * s, 0.073 * s, 0.022 * s, 16), mixc(L.shoe, '#2a1c20', 0.6), [x * 1.03, 0.011 * s, 0.034 * s], null, [0.98, 1, 1.42], pt);   // くつ底
+      ring(0.058 * s, 0.017 * s, T2, [x, BT + 0.012 * s, -0.002], null, null, pt, 3);                                     // ブーツの もこもこ
     });
     // ===== 下 =====
-    if (L.bot === 'スカート') {
-      var top = HIP + 0.09 * s, bot = HIP - 0.17 * s;
-      var skirt = new T.LatheGeometry([new T.Vector2(0.001, bot), new T.Vector2(0.2 * s, bot), new T.Vector2(0.15 * s, HIP), new T.Vector2(0.118 * s, top), new T.Vector2(0.001, top)], 40);
-      var sp = skirt.attributes.position;
-      for (i = 0; i < sp.count; i++) { var x0 = sp.getX(i), z0 = sp.getZ(i), y0 = sp.getY(i), r0 = Math.hypot(x0, z0); if (r0 < 0.01) continue; var an = Math.atan2(z0, x0), f = (top - y0) / (top - bot), wv = 1 + 0.07 * f * Math.cos(an * 16); sp.setXYZ(i, x0 * wv, y0, z0 * wv); }
-      skirt.computeVertexNormals(); P.add(skirt, L.botC, [0, 0, 0], null, null, 0, 3);
-    } else if (L.bot === 'ショート') {
-      lathe([[0.001, HIP - 0.11 * s], [0.155 * s, HIP - 0.11 * s], [0.14 * s, HIP + 0.02], [0.118 * s, HIP + 0.1 * s], [0.001, HIP + 0.1 * s]], L.botC, 24, 0, 3);
-      P.add(new T.BoxGeometry(0.006, 0.12 * s, 0.006), L.top2 || '#fff', [0, HIP - 0.04, 0.142 * s]);
-    } else {
-      lathe([[0.001, HIP - 0.07 * s], [0.12 * s, HIP - 0.07 * s], [0.128 * s, HIP + 0.04], [0.118 * s, HIP + 0.1 * s], [0.001, HIP + 0.1 * s]], L.botC, 18, 0, 3);
+    if (skirt) {
+      var top = HIP + 0.1 * s, bot = HIP - 0.13 * s, sk0 = new T.LatheGeometry([new T.Vector2(0.001, bot + 0.02), new T.Vector2(0.2 * s, bot), new T.Vector2(0.22 * s, bot + 0.004), new T.Vector2(0.168 * s, HIP - 0.01 * s), new T.Vector2(0.13 * s, HIP + 0.045 * s), new T.Vector2(0.09 * s, top)], lod ? 48 : 48), sp = sk0.attributes.position;
+      for (i = 0; i < sp.count; i++) { var x0 = sp.getX(i), z0 = sp.getZ(i), y0 = sp.getY(i), r0 = Math.hypot(x0, z0); if (r0 < 0.01) continue; var an = Math.atan2(z0, x0), f = (top - y0) / (top - bot), wv = 1 + 0.06 * f * Math.cos(an * (lod ? 10 : 12)); sp.setXYZ(i, x0 * wv, y0, z0 * wv); }
+      sk0.computeVertexNormals(); P.add(sk0, L.botC, [0, 0, 0], null, [1, 1, 0.9], 0, 3);
+    } else lathe([[0.001, HIP - 0.06 * s], [0.115 * s, HIP - 0.055 * s], [0.15 * s, HIP + 0.01], [0.145 * s, HIP + 0.1 * s]], L.botC, 20, 0, 3);
+    // ===== 上の服(まるみのある 形) =====
+    var coat = L.top === 'コート', down = L.top === 'ダウン', hoody = L.top === 'パーカー', knit = L.top === 'セーター';
+    var hem = coat ? (skirt ? 0.03 : 0.1) : -0.015, hy = HIP - hem * s, wd = (man ? 0.98 : 1) * s, hr = (coat ? 0.196 : (skirt ? 0.176 : 0.162)) * wd, chest = (man ? 0.144 : 0.124) * s;
+    lathe([[0.001, hy + 0.012], [hr * 0.94, hy], [hr, hy + 0.012 * s], [hr * 0.93, HIP + 0.05 * s], [chest * 1.04, HIP + TL * 0.45], [chest, NK - 0.12 * s], [chest * 0.86, NK - 0.06 * s], [0.066 * s, NK - 0.008], [0.001, NK]], L.topC, 30, 0, 3);
+    if (coat) {
+      ring(hr * 0.965, 0.026 * s, T2, [0, hy + 0.012, 0], null, [1, 0.86, 1], 0, 3);                                      // すその ふわふわ
+      sw([V(0.004, hy + 0.02, hr * 0.86 + 0.004), V(0.004, HIP + TL * 0.45, chest * 0.9 + 0.012), V(0.004, NK - 0.06 * s, chest * 0.72 + 0.012)], [[0.017 * s, 0.008], [0.016 * s, 0.008], [0.014 * s, 0.008]], T2, 0, 3, 8);
+      [0.24, 0.5, 0.76].forEach(function (b) { var yb = lerpN(HIP - 0.02 * s, NK - 0.08 * s, b); ball(0.0165 * s, mixc(L.topC, '#4a2c22', 0.7), [-0.042 * s, yb, zAt(yb) + 0.006], [1, 1, 0.55], 10, 7); });
+      [1, -1].forEach(function (sd) { var yp = HIP + 0.035 * s; P.add(new T.BoxGeometry(0.062 * s, 0.02 * s, 0.014), mixc(L.topC, T2, 0.45), [sd * 0.1 * s, yp, zAt(yp) * 0.82], [0, sd * 0.6, sd * 0.14]); });   // ポケットの ふた
+      ring(0.082 * s, 0.038 * s, T2, [0, NK - 0.018 * s, 0.006], [Math.PI / 2 - 0.16, 0, 0], [1.12, 1, 1], 0, 3);          // 大きな ふわふわの えり
+    } else if (knit) {
+      ring(0.07 * s, 0.03 * s, mixc(L.topC, '#ffffff', 0.14), [0, NK - 0.01, 0.004], [Math.PI / 2 - 0.08, 0, 0], [1.05, 1, 1.15], 0, 3);   // ふっくら タートルネック
+      ring(hr * 0.95, 0.017 * s, T2, [0, hy + 0.014, 0], null, [1, 0.86, 1], 0, 3);
+      [0.44, 0.6].forEach(function (b, n) { var ys = HIP + TL * b; ring(zAt(ys) / 0.86 + 0.001, (n ? 0.007 : 0.014) * s, T2, [0, ys, 0], null, [1, 0.86, 1], 0, 3); });   // 胸の 編みこみの 線
+    } else if (down) {
+      for (j = 0; j < 4; j++) { var yd = lerpN(HIP + 0.02 * s, NK - 0.09 * s, j / 3); ring((j === 3 ? chest * 0.84 : lerpN(hr * 0.86, chest * 0.92, j / 3)), 0.043 * s, L.topC, [0, yd, 0], null, [1, 0.87, 1.1], 0, 3); }
+      ring(0.076 * s, 0.03 * s, mixc(L.topC, T2, 0.5), [0, NK - 0.012, 0.004], [Math.PI / 2 - 0.1, 0, 0], [1.08, 1, 1.3], 0, 3);
+      sw([V(0, hy + 0.01, hr * 0.86 + 0.028), V(0, HIP + TL * 0.45, chest * 0.9 + 0.036), V(0, NK - 0.04 * s, chest * 0.66 + 0.03)], [[0.01 * s, 0.008], [0.01 * s, 0.008], [0.01 * s, 0.008]], T2, 0, 0, 6);
+    } else if (hoody) {
+      ball(0.112 * s, L.topC, [0, NK - 0.03 * s, -0.075 * s], [1.2, 0.74, 0.72], 14, 9, 0, [0.35, 0, 0], 3);                  // うしろの フード
+      ring(0.082 * s, 0.032 * s, mixc(L.topC, '#ffffff', 0.12), [0, NK - 0.016 * s, 0.004], [Math.PI / 2 - 0.2, 0, 0], [1.12, 1, 1], 0, 3);
+      var yk = HIP + 0.062 * s; ball(0.078 * s, mixc(L.topC, T2, 0.5), [0, yk, zAt(yk) - 0.02 * s], [1.15, 0.52, 0.42], 14, 8, 0, null, 3);   // おなかの ポケット
+      ring(hr * 0.95, 0.017 * s, T2, [0, hy + 0.014, 0], null, [1, 0.86, 1], 0, 3);
+      [1, -1].forEach(function (sd) { var y1 = NK - 0.05 * s, y2 = NK - 0.135 * s; tube(V(sd * 0.03 * s, y1, zAt(y1) + 0.026 * s), V(sd * 0.036 * s, y2, zAt(y2) + 0.012 * s), 0.0065 * s, 0.0065 * s, T2, 0, 6); ball(0.0115 * s, T2, [sd * 0.036 * s, y2 - 0.004, zAt(y2) + 0.012 * s], null, 7, 5); });
     }
-    // ===== 上の服 =====
-    var hem = L.top === 'コート' ? (L.bot === 'スカート' ? 0.04 : 0.17) : -0.02;
-    lathe([[0.001, HIP - hem * s], [0.175 * s + hem * 0.15, HIP - hem * s], [0.14 * s, HIP + 0.04], [0.118 * s, HIP + 0.17 * s], [0.13 * s, NK - 0.15 * s], [SH - 0.012, NK - 0.07 * s], [SH * 0.78, NK - 0.025 * s], [0.06 * s, NK], [0.001, NK]], L.topC, 32, 0, 3);
-    if (L.top === 'コート') {
-      lathe([[0.001, HIP - hem * s - 0.012], [0.178 * s + hem * 0.15, HIP - hem * s - 0.012], [0.18 * s + hem * 0.15, HIP - hem * s + 0.026], [0.001, HIP - hem * s + 0.026]], L.top2, 32, 0, 3);
-      P.add(new T.BoxGeometry(0.02 * s, (NK - HIP + hem * s) * 0.9, 0.012), L.top2, [0.012 * s, (NK + HIP - hem * s) / 2 - 0.03, 0.131 * s], [-0.06, 0, 0]);
-      [0, 1, 2].forEach(function (b) { ball(0.011 * s, '#6a4a3a', [-0.025 * s, HIP + 0.04 + b * 0.085 * s, 0.137 * s - b * 0.003], [1, 1, 0.5], 8, 6); });
-      [1, -1].forEach(function (sd) { P.add(new T.BoxGeometry(0.06 * s, 0.045 * s, 0.01), L.top2, [sd * 0.085 * s, HIP + 0.01, 0.145 * s], [0, sd * 0.35, 0]); });
-      P.add(new T.TorusGeometry(0.075 * s, 0.03 * s, 10, 22), L.top2, [0, NK - 0.012, 0.004], [Math.PI / 2 - 0.18, 0, 0], [1.05, 1, 1], 0, 3);
-    } else if (L.top === 'セーター') {   // タートルネック・すそと そで口の ゴム編み
-      P.add(new T.CylinderGeometry(0.052 * s, 0.062 * s, 0.07 * s, 18, 1, true), L.topC, [0, NK + 0.012, 0.002], null, null, 0, 3);
-      P.add(new T.TorusGeometry(0.054 * s, 0.014 * s, 8, 20), L.topC, [0, NK + 0.045 * s, 0.002], [Math.PI / 2, 0, 0], null, 0, 3);
-      lathe([[0.001, HIP - 0.04], [(L.bot === 'スカート' ? 0.168 : 0.15) * s, HIP - 0.04], [(L.bot === 'スカート' ? 0.17 : 0.152) * s, HIP + 0.01], [0.001, HIP + 0.01]], L.top2, 28, 0, 3);
-    } else if (L.top === 'ダウン') {   // ふくらんだ段
-      for (var dn = 0; dn < 4; dn++) { var yy0 = HIP + 0.0 + dn * (NK - HIP - 0.06) / 4; P.add(new T.TorusGeometry(0.128 * s + (dn === 3 ? -0.005 : 0.004), 0.034 * s, 8, 26), L.topC, [0, yy0 + 0.03, 0], [Math.PI / 2, 0, 0], [1, 0.88, 1], 0, 3); }
-      P.add(new T.CylinderGeometry(0.06 * s, 0.075 * s, 0.06 * s, 18, 1, true), L.topC, [0, NK + 0.005, 0], null, null, 0, 3);
-      P.add(new T.BoxGeometry(0.012 * s, NK - HIP, 0.01), L.top2, [0, (NK + HIP) / 2, 0.148 * s]);
-    } else if (L.top === 'パーカー') {
-      P.add(new T.BoxGeometry(0.15 * s, 0.07 * s, 0.03 * s), L.top2, [0, HIP + 0.06 * s, 0.118 * s], [-0.12, 0, 0]);
-      P.add(new T.SphereGeometry(0.13 * s, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.6), L.topC, [0, NK - 0.03, -0.075 * s], [-1.75, 0, 0], [1.05, 0.95, 0.75], 0, 3);
-      P.add(new T.TorusGeometry(0.07 * s, 0.022 * s, 8, 20), L.topC, [0, NK - 0.012, 0.004], [Math.PI / 2 - 0.15, 0, 0], null, 0, 3);
-      [1, -1].forEach(function (sd) { tube(V(sd * 0.028 * s, NK - 0.03, 0.08 * s), V(sd * 0.032 * s, NK - 0.16 * s, 0.112 * s), 0.0055, 0.0055, L.top2, 0, 5); ball(0.009, L.top2, [sd * 0.032 * s, NK - 0.165 * s, 0.112 * s], null, 6, 4); });
-      lathe([[0.001, HIP - 0.035], [(L.bot === 'スカート' ? 0.168 : 0.152) * s, HIP - 0.035], [(L.bot === 'スカート' ? 0.17 : 0.152) * s, HIP], [0.001, HIP]], L.top2, 28, 0, 3);
+    function lerpN(a, b, t) { return a + (b - a) * t; }
+    function zAt(y) {                                                            // 服の 前の面(ボタンや ポケットを 服に ぴったり つける)
+      var K = [[hy, hr], [HIP + 0.05 * s, hr * 0.93], [HIP + TL * 0.45, chest * 1.04], [NK - 0.12 * s, chest], [NK - 0.055 * s, chest * 0.82], [NK, 0.07 * s]], q = K[0][1];
+      for (var a = 0; a < K.length - 1; a++) if (y >= K[a][0]) q = lerpN(K[a][1], K[a + 1][1], Math.min(1, (y - K[a][0]) / (K[a + 1][0] - K[a][0])));
+      return q * 0.86;
     }
-    var neckC = new T.Color(skin).multiply(new T.Color('#e2bfc4')).getStyle();
-    tube(V(0, NK - 0.03, 0), V(0, HY - HR * 0.55, 0.004), 0.035 * s, 0.031 * s, neckC, 7, 12, 0);   // 首(あごの影の色)
+    tube(V(0, NK - 0.03, 0), V(0, HY - HR * 0.7, 0.004), 0.05 * s, 0.046 * s, mixc(skin, '#c98a94', 0.28), 7, 12, 0);        // 首(あごの影の色)
     // ===== 腕(上腕3/4・前腕5/6)。手は2本。 =====
+    var EO = [0.045 * s, -D.ARM * 0.47, -0.008], WO = [0.078 * s, -D.ARM * 0.86, 0.03 * s], puf = down ? 1.22 : (coat ? 1.1 : 1.04);
     [1, -1].forEach(function (sd) {
-      var up = sd > 0 ? 3 : 4, lo = sd > 0 ? 5 : 6;
-      var S = V(sd * (SH - 0.016), NK - 0.065 * s, 0), E = V(sd * (SH + 0.022 * s), S.y - D.ARM * 0.47, -0.012), W = V(sd * (SH + 0.01 * s), S.y - D.ARM * 0.92, 0.04 * s);
-      ball(0.05 * s, L.topC, [S.x, S.y, S.z], [1, 1.05, 1], 12, 8, up, null, 3);
-      tube(S, E, 0.05 * s, 0.043 * s, L.topC, up, 12, 3);
-      ball(0.043 * s, L.topC, [E.x, E.y, E.z], null, 10, 7, lo, null, 3);
-      tube(E, W, 0.043 * s, 0.047 * s, L.topC, lo, 12, 3);
-      tube(V(W.x, W.y + 0.016, W.z), V(W.x, W.y - 0.012, W.z + 0.002), 0.05 * s, 0.05 * s, L.top2 || L.topC, lo, 12, 3);
-      ball(0.03 * s, skin, [W.x - sd * 0.004, W.y - 0.04 * s, W.z + 0.004], [0.78, 1.12, 0.62], 12, 8, lo, null, 2);
-      ball(0.012 * s, skin, [W.x - sd * 0.018 * s, W.y - 0.032 * s, W.z + 0.016 * s], [1, 1.5, 1], 8, 6, lo, null, 2);
+      var up = sd > 0 ? 3 : 4, lo = sd > 0 ? 5 : 6, Sx = V(sd * (SH - 0.016), NK - 0.085 * s, 0), E = V(Sx.x + sd * EO[0], Sx.y + EO[1], EO[2]), W = V(Sx.x + sd * WO[0], Sx.y + WO[1], WO[2]);
+      sw([V(Sx.x - sd * 0.03 * s, Sx.y + 0.05 * s, 0), V(Sx.x - sd * 0.008 * s, Sx.y + 0.03 * s, 0), Sx.clone().lerp(E, 0.2), Sx.clone().lerp(E, 0.55), E], [0.012 * s, 0.038 * s * puf, 0.05 * s * puf, 0.053 * s * puf, 0.05 * s * puf], L.topC, up, 3, 12);
+      ball(0.05 * s * puf, L.topC, [E.x, E.y, E.z], null, 11, 7, lo, null, 3);
+      sw([E, E.clone().lerp(W, 0.6), W], [0.05 * s * puf, 0.054 * s * puf, 0.05 * s * puf], L.topC, lo, 3, 12);
+      var dr = new T.Vector3().subVectors(W, E).normalize(), q0 = new T.Quaternion().setFromUnitVectors(V(0, 0, 1), dr);
+      P.add(new T.TorusGeometry(0.042 * s * puf, 0.019 * s, 10, 22), T2, [W.x, W.y, W.z], q0, null, lo, 3);                  // そで口
+      ball(0.042 * s, skin, [W.x + sd * 0.004, W.y - 0.036 * s, W.z + 0.006], [0.86, 1.05, 0.8], 12, 8, lo, null, 2);         // 丸い手
+      ball(0.017 * s, skin, [W.x - sd * 0.026 * s, W.y - 0.024 * s, W.z + 0.024 * s], [1, 1.3, 1], 8, 6, lo, null, 2);
     });
     if (L.item === 'マフラー') {
-      P.add(new T.TorusGeometry(0.066 * s, 0.03 * s, 10, 22), L.itemC, [0, NK + 0.005, 0.008], [Math.PI / 2 - 0.15, 0, 0], [1.08, 1, 1], 0, 3);
-      P.add(new T.BoxGeometry(0.05 * s, 0.15 * s, 0.022 * s), L.itemC, [0.05 * s, NK - 0.09 * s, 0.1 * s], [0.18, 0, 0.1], null, 0, 3);
-      P.add(new T.BoxGeometry(0.052 * s, 0.012 * s, 0.024 * s), L.top2 || '#fff', [0.052 * s, NK - 0.16 * s, 0.112 * s], [0.18, 0, 0.1], null, 0, 3);
+      ring(0.088 * s, 0.04 * s, L.itemC, [0, NK - 0.006, 0.008], [Math.PI / 2 - 0.16, 0, 0], [1.12, 1, 1.05], 0, 3);
+      var mc = mixc(L.itemC, lumOf(L.itemC) > 0.5 ? '#7a3a3a' : '#ffffff', 0.35), zz = zAt(NK - 0.1 * s) + 0.03 * s, zz2 = zAt(NK - 0.2 * s) + 0.03 * s;
+      sw([V(0.05 * s, NK - 0.02 * s, zz + 0.004), V(0.058 * s, NK - 0.1 * s, zz + 0.006), V(0.064 * s, NK - 0.2 * s, zz2)], [[0.03 * s, 0.014 * s], [0.034 * s, 0.015 * s], [0.038 * s, 0.013 * s]], L.itemC, 0, 3, 8);
+      P.add(new T.BoxGeometry(0.077 * s, 0.018 * s, 0.03 * s), mc, [0.062 * s, NK - 0.178 * s, zz2 + 0.001], null, null, 0, 3);
     }
-    // ===== 頭(たまご形・ほおが ふっくら・あごは 小さく) =====
-    var head = new T.SphereGeometry(HR, 28, 20), hp = head.attributes.position;
-    for (i = 0; i < hp.count; i++) {
-      var y = hp.getY(i) / HR, x = hp.getX(i), z = hp.getZ(i), k = headK(y), cheek = cheekK(y);
-      hp.setXYZ(i, x * k * cheek, hp.getY(i) * (y < 0 ? 1.02 : 1.0), z * k * 0.97);
-    }
+    // ===== 頭 =====
+    var head = new T.SphereGeometry(HR, lod ? 38 : 32, lod ? 26 : 22), hp = head.attributes.position;
+    for (i = 0; i < hp.count; i++) { var y = hp.getY(i) / HR, kk = headK(y); hp.setXYZ(i, hp.getX(i) * kk, hp.getY(i) * (y < 0 ? YDN : 1), hp.getZ(i) * kk * 0.95); }
     head.computeVertexNormals();
     var hn = head.attributes.normal;   // 顔に 影の帯を出さない(前を向いた面を 前にそろえる)
     for (i = 0; i < hn.count; i++) { var nz = hn.getZ(i); if (nz > -0.1) { var w2 = Math.min(1, (nz + 0.1) * 1.6), nx = hn.getX(i), ny = hn.getY(i); var tx = nx * (1 - w2 * 0.6), ty = ny * (1 - w2 * 0.6) + 0.08 * w2, tz = nz + w2 * 1.2, ln = Math.hypot(tx, ty, tz); hn.setXYZ(i, tx / ln, ty / ln, tz / ln); } }
     P.add(head, skin, [0, HY, 0], null, null, 7, 2);
-    [1, -1].forEach(function (sd) { ball(0.022 * s, skin, [sd * HR * 0.97, HY - 0.018, -0.008], [0.5, 0.9, 0.75], 8, 6, 7, null, 2); });
+    [1, -1].forEach(function (sd) { ball(HR * 0.17, skin, [sd * HR * 1.03, HY - HR * 0.13, -HR * 0.02], [0.5, 1, 0.8], 8, 6, 7, null, 2); });
 
     // ===== 髪 =====
-    var C = V(0, HY + HR * 0.04, -HR * 0.02), HRr = HR * 1.07;
-    function sph(th, ph, r) { r = r || HRr; return V(Math.sin(th) * Math.sin(ph) * r, Math.cos(th) * r, Math.sin(th) * Math.cos(ph) * r).add(C); }   // th: てっぺんから・ph: 正面0
+    var st = L.hair, C = V(0, HY + HR * 0.02, -HR * 0.03), hatOn = L.hat === 'ニット' || L.hat === 'ベレー' || L.hat === 'キャップ' || L.hat === 'サンタ', HRr = HR * 1.12;
+    function at(ph, y, r) { r = (r || 1.12) * HR; var c = Math.sqrt(Math.max(0, 1 - y * y)); return V(C.x + Math.sin(ph) * c * r, C.y + y * r, C.z + Math.cos(ph) * c * r); }
     function outOf(p) { return new T.Vector3().subVectors(p, C); }
-    function hs(a, b, c, w, th) { P.add(strand(T, a, b, c, w, th, outOf, Q < 1 ? 3 : 8), hairC, [0, 0, 0], null, null, 7, 1); }
-    P.add(new T.SphereGeometry(HRr, 28, 12, 0, Math.PI * 2, 0, 1.05), hairC, [C.x, C.y, C.z], null, [1.0, 1.04, 1.02], 7, 1);
-    var MH = L.hair === 'ツンツン' || L.hair === 'さっぱり' || (L.kao === 'きりっ' && L.hair === 'ショート');   // 男の人の 短い髪(横とうしろを 短く)
-    P.add(new T.SphereGeometry(MH ? HRr * 0.97 : HRr, 22, 12, Math.PI * 0.72, Math.PI * 1.56, 0.95, MH ? 0.85 : 1.2), hairC, [C.x, C.y, C.z], null, MH ? [0.98, 1.02, 1.0] : [1.0, 1.04, 1.02], 7, 1);
-    // 前髪 9本(まん中は短く・横ほど長く・毛先は少し内向き)
-    for (j = -4; j <= 4; j++) {
-      var ph = j * 0.2, len = 1.3 + Math.abs(j) * 0.07 + (j % 2 ? 0.07 : 0), wob = (j % 2 ? 0.05 : -0.03);
-      if (L.hair === 'ツンツン') { len -= 0.22; wob += 0.06; } else if (L.hair === 'さっぱり') { len -= 0.18 + (j > 0 ? 0.06 : 0); ph += 0.22; }
-      hs(sph(0.5, ph * 0.8), sph(0.95, ph * 0.95, HRr * 1.12), sph(len, ph * 0.92 - Math.sign(j) * 0.04 + wob, HRr * 1.04), HR * 0.21, HR * 0.07);
-    }
-    [1, -1].forEach(function (sd) {   // 横の髪
-      if (MH) { hs(sph(0.75, sd * 1.25), sph(1.25, sd * 1.32, HRr * 1.05), sph(1.72, sd * 1.25, HRr * 0.97), HR * 0.22, HR * 0.07); hs(sph(0.8, sd * 1.6), sph(1.3, sd * 1.7, HRr * 1.06), sph(1.68, sd * 1.7, HRr * 0.97), HR * 0.24, HR * 0.07); return; }
-      hs(sph(0.75, sd * 1.25), sph(1.4, sd * 1.32, HRr * 1.1), sph(2.2, sd * 1.18, HRr * 0.98), HR * 0.24, HR * 0.08);
-      hs(sph(0.8, sd * 1.6), sph(1.5, sd * 1.7, HRr * 1.12), sph(2.05, sd * 1.65, HRr * 1.0), HR * 0.26, HR * 0.08);
-    });
-    for (j = 0; j < 7; j++) { var pb = Math.PI * (0.72 + j * 0.093); if (MH) hs(sph(0.9, pb), sph(1.45, pb, HRr * 1.06), sph(1.85 + (j % 2) * 0.08, pb, HRr * 0.96), HR * 0.3, HR * 0.08); else hs(sph(0.9, pb), sph(1.6, pb, HRr * 1.12), sph(2.15 + (j % 2) * 0.12, pb, HRr * 0.95), HR * 0.32, HR * 0.09); }   // うしろ
-    var st = L.hair;
-    if (st === 'ボブ') {
-      for (j = 0; j < 11; j++) { var pb2 = Math.PI * (0.58 + j * 0.084), c2 = sph(2.35, pb2, HRr * 1.02); c2.y = HY - HR * 0.95; hs(sph(1.1, pb2, HRr * 1.05), sph(1.9, pb2, HRr * 1.24), c2, HR * 0.34, HR * 0.1); }
-    } else if (st === 'ロング') {
-      for (j = 0; j < 9; j++) { var pl = Math.PI * (0.66 + j * 0.085), cL = sph(2.3, pl, HRr * 1.05); cL.y = HY - HR * (2.6 + (j % 3) * 0.25); cL.z -= HR * 0.15; hs(sph(1.2, pl, HRr * 1.04), sph(2.1, pl, HRr * 1.18), cL, HR * 0.38, HR * 0.1); }
-      [1, -1].forEach(function (sd) { var cF = sph(2.3, sd * 1.05, HRr); cF.y = HY - HR * 2.2; cF.z += HR * 0.25; hs(sph(1.2, sd * 1.15), sph(2.0, sd * 1.2, HRr * 1.12), cF, HR * 0.26, HR * 0.08); });
-    } else if (st === 'ポニー') {
-      var tie = sph(1.25, Math.PI, HRr); ball(HR * 0.1, L.top2 || '#c4464a', [tie.x, tie.y, tie.z - HR * 0.02], null, 8, 6, 7);
-      for (j = 0; j < 5; j++) hs(V(tie.x, tie.y, tie.z - HR * 0.05), V(tie.x + (j - 2) * HR * 0.1, tie.y + HR * 0.15, tie.z - HR * 0.6), V(tie.x + (j - 2) * HR * 0.06, HY - HR * (1.9 + (j % 2) * 0.3), tie.z - HR * 0.45), HR * 0.3, HR * 0.12);
+    function hs(a, b, c, w, th) { P.add(strand(T, a, b, c, w, th, outOf, lod ? 3 : 7), hairC, [0, 0, 0], null, null, 7, 1); }
+    function smooth(pts, r, n) { var cv = new T.CatmullRomCurve3(pts), op = [], or = [], m = r.length - 1; for (var a = 0; a <= n; a++) { var t = a / n, f = t * m, b = Math.min(m - 1, Math.floor(f)), u = f - b; u = u * u * (3 - 2 * u); op.push(cv.getPoint(t)); or.push((r[b] + (r[b + 1] - r[b]) * u) * HR); } return [op, or]; }
+    function tail(pts, r, seg) { var q = smooth(pts, r, lod ? 6 : 14); P.add(sweep(T, q[0], q[1].map(function (w) { return [w, w * 0.82]; }), lod ? 6 : (seg || 10)), hairC, [0, 0, 0], null, null, 7, 1); }
+    var bob = st === 'ボブ', lng = st === 'ロング', mans = st === 'ツンツン' || st === 'さっぱり', LK, r5 = [-0.92, -0.46, 0, 0.46, 0.92];
+    // 前髪(正面 ±66度)。形で 印象を かえる
+    if (st === 'さっぱり') LK = [[-0.95, 0.42, 0.02, 0.05, 0.42], [-0.5, 0.5, 0.36, 0.2, 0.56], [0.02, 0.56, 0.3, 0.26, 0.58], [0.55, 0.52, 0.2, 0.2, 0.5], [0.98, 0.36, 0.0, 0.06, 0.4]];   // 横に ながす
+    else if (st === 'ツンツン') LK = r5.map(function (a, n) { return [a, 0.46, [0.05, 0.24, 0.16, 0.3, 0.02][n], [0.02, 0.1, -0.1, -0.12, 0][n], 0.52]; });
+    else if (st === 'ロング' || st === 'おだんご') LK = r5.map(function (a, n) { return [a, 0.46, [-0.12, 0.2, 0.3, 0.2, -0.12][n], [-0.05, -0.08, 0.04, 0.08, 0.05][n], 0.44]; });                 // まん中が 短い 丸い前髪
+    else if (bob) LK = r5.map(function (a, n) { return [a, 0.46, [0.04, 0.12, 0.15, 0.12, 0.04][n], [0, -0.03, 0.02, 0.03, 0][n], 0.27]; });                                                      // ぱっつん
+    else LK = r5.map(function (a, n) { return [a, 0.46, [-0.06, 0.18, 0.08, 0.24, -0.04][n], [0, 0.08, 0.1, 0.12, 0.04][n], 0.42]; });                                                          // ななめに 流す
+    // 横(±66〜110度)と うしろ
+    var sideY = mans ? -0.22 : (bob ? -0.82 : (lng ? -1.5 : -0.62)), backY = mans ? -0.5 : (bob ? -0.92 : (lng ? -2.3 : -0.66));
+    if (L.body === 'ちび' && lng) backY = -1.75;
+    LK.push([1.36, 0.42, sideY, 0, lng || bob ? sideY + 0.3 : -0.02]);
+    var nb = lod ? 5 : 7, bw = (2 * Math.PI - 2.3 - 0.84) / nb;
+    for (j = 0; j < nb; j++) LK.push([1.57 + bw * (j + 0.5), bw, backY - (j % 2 ? 0.12 : 0), (j - (nb - 1) / 2) * -0.02, backY + (lng ? 0.5 : 0.24)]);
+    LK.push([2 * Math.PI - 1.36, 0.42, sideY, 0, lng || bob ? sideY + 0.3 : -0.02]);
+    LK.sort(function (a, b) { return a[0] - b[0]; });
+    var prof = bob ? function (y) { return 1 + 0.12 * Math.sin(Math.min(1, -y / 0.75) * Math.PI * 0.62) - 0.24 * Math.max(0, -y - 0.55); }
+      : (lng ? function (y) { return y > -0.8 ? 1 + 0.03 * y : 0.976 - 0.16 * (-y - 0.8); } : function (y) { return Math.sqrt(Math.max(0.1, 1 - y * y * 0.9)); });
+    P.add(hairShell(T, HR, C, LK, prof, lod ? 5 : 10, !lod), hairC, [0, 0, 0], null, null, 7, 1);
+    if (st === 'ポニー') {
+      var tp = at(Math.PI, 0.52, 1.14); ring(HR * 0.17, HR * 0.075, T2, [tp.x, tp.y, tp.z - HR * 0.02], [0.75, 0, 0], null, 7, 3);
+      tail([V(tp.x, tp.y, tp.z + HR * 0.1), V(tp.x, tp.y + HR * 0.16, tp.z - HR * 0.3), V(tp.x + HR * 0.04, tp.y - HR * 0.35, tp.z - HR * 0.62), V(tp.x + HR * 0.02, tp.y - HR * 1.15, tp.z - HR * 0.5), V(tp.x + HR * 0.12, tp.y - HR * 1.75, tp.z - HR * 0.2)], [0.14, 0.27, 0.38, 0.29, 0.02], 11);
     } else if (st === 'ツイン') {
       [1, -1].forEach(function (sd) {
-        var tt = sph(0.95, sd * 2.1, HRr); ball(HR * 0.1, L.top2 || '#f19ab8', [tt.x, tt.y, tt.z], null, 8, 6, 7);
-        for (var q = 0; q < 4; q++) hs(tt.clone(), V(tt.x + sd * HR * 0.9, tt.y + HR * 0.1, tt.z), V(tt.x + sd * HR * (0.65 + q * 0.08), HY - HR * (1.5 + q * 0.25), tt.z - HR * (0.1 + q * 0.06)), HR * 0.42, HR * 0.16);
+        var tt = at(sd * 1.95, 0.42, 1.14); ring(HR * 0.15, HR * 0.075, T2, [tt.x, tt.y, tt.z], [0, Math.PI / 2 - sd * 0.35, 0], null, 7, 3);
+        tail([V(tt.x - sd * HR * 0.08, tt.y, tt.z), V(tt.x + sd * HR * 0.3, tt.y + HR * 0.16, tt.z), V(tt.x + sd * HR * 0.6, tt.y - HR * 0.35, tt.z), V(tt.x + sd * HR * 0.5, tt.y - HR * 1.05, tt.z + HR * 0.06), V(tt.x + sd * HR * 0.78, tt.y - HR * 1.6, tt.z + HR * 0.16)], [0.14, 0.27, 0.36, 0.26, 0.02], 11);
       });
     } else if (st === 'おだんご') {
-      [1, -1].forEach(function (sd) { var bb = sph(0.55, sd * 2.3, HRr * 1.15); ball(HR * 0.36, hairC, [bb.x, bb.y, bb.z], null, 14, 10, 7, null, 1); });
-    } else if (st === 'ツンツン') {   // 上に はねる 毛先
-      if (!L.hat || L.hat === 'なし') for (j = 0; j < 14; j++) { var pt2 = 0.55 + j * (Math.PI * 2 - 1.1) / 13, t0 = [0.45, 0.75, 1.05][j % 3]; hs(sph(t0 + 0.12, pt2), sph(t0 - 0.02, pt2, HRr * 1.18), sph(t0 - 0.22, pt2 + 0.1, HRr * 1.36), HR * 0.3, HR * 0.11); }   // 帽子のときは 出さない
-    } else if (st === 'さっぱり') {   // 横に 分けて 流す
-      for (j = 0; j < 6; j++) { var ps = -0.9 + j * 0.34; hs(sph(0.3, -0.5), sph(0.7, ps, HRr * 1.16), sph(1.05, ps + 0.35, HRr * 1.1), HR * 0.3, HR * 0.1); }
-    } else if (st === 'ショート') {
-      for (j = 0; j < 6; j++) { var pz = Math.PI * 2 * j / 6 + 0.4; hs(sph(0.15, pz), sph(0.55, pz, HRr * 1.18), sph(0.95, pz + 0.2, HRr * 1.12), HR * 0.28, HR * 0.1); }
+      [1, -1].forEach(function (sd) { var bb = at(sd * 1.15, hatOn ? -0.55 : 0.8, hatOn ? 1.25 : 1.32); ball(HR * 0.37, hairC, [bb.x, bb.y, bb.z - HR * 0.1], [1, 0.94, 1], 14, 10, 7, null, 1); if (!hatOn) ring(HR * 0.23, HR * 0.06, T2, [bb.x - sd * HR * 0.13, bb.y - HR * 0.24, bb.z - HR * 0.1], [Math.PI / 2, sd * 0.5, 0], null, 7, 3); });
+    } else if (st === 'ツンツン' && !hatOn) {
+      [[0.45, 0.8, 0.4, 1.46], [-0.3, 0.84, 0.42, 1.54], [-1.0, 0.8, 0.4, 1.46], [1.15, 0.82, 0.4, 1.44], [0.1, 0.97, 0.4, 1.5], [3.0, 0.92, 0.42, 1.5], [2.2, 0.82, 0.4, 1.46], [-2.1, 0.84, 0.4, 1.46], [3.14, 0.6, 0.42, 1.42]].forEach(function (q) {
+        var b0 = at(q[0], q[1] - 0.12, 1.02), b1 = at(q[0], q[1] + 0.02, 1.27), b2 = at(q[0], Math.min(0.96, q[1] + 0.02), q[3]); b2.z -= HR * 0.22; b2.y += HR * 0.1; hs(b0, b1, b2, HR * q[2], HR * 0.2);
+      });
+    } else if ((st === 'ショート' || st === 'さっぱり') && !hatOn) {
+      [[0.7, 0.9, 1.36], [-0.5, 0.92, 1.32], [2.6, 0.8, 1.3]].forEach(function (q) { hs(at(q[0] - 0.5, q[1], 1.04), at(q[0], q[1] + 0.05, 1.27), at(q[0] + 0.7, q[1] - 0.12, q[2] * 0.98), HR * 0.26, HR * 0.1); });
     }
-    if (L.ahoge && (!L.hat || L.hat === 'なし')) hs(sph(0.12, 0.3), V(C.x + HR * 0.25, C.y + HRr * 1.55, C.z + HR * 0.15), V(C.x + HR * 0.42, C.y + HRr * 1.3, C.z + HR * 0.35), HR * 0.12, HR * 0.05);   // アホ毛
+    if (L.ahoge && !hatOn) hs(at(0.2, 0.97, 1.05), V(C.x + HR * 0.1, C.y + HR * 1.62, C.z + HR * 0.05), V(C.x + HR * 0.5, C.y + HR * 1.42, C.z + HR * 0.22), HR * 0.13, HR * 0.06);   // アホ毛
     // ===== 頭の物 =====
     if (L.hat === 'ニット') {
-      P.add(new T.SphereGeometry(HR * 1.17, 28, 12, 0, Math.PI * 2, 0, 1.42), L.hatC, [0, HY + HR * 0.33, -HR * 0.05], [-0.16, 0, 0], [1, 1.1, 1.02], 7, 3);
-      P.add(new T.TorusGeometry(HR * 1.13, HR * 0.14, 10, 32), L.hatC, [0, HY + HR * 0.6, -HR * 0.03], [Math.PI / 2 - 0.16, 0, 0], null, 7, 3);
-      ball(HR * 0.3, L.hatC, [0, HY + HR * 1.75, -HR * 0.38], null, 14, 10, 7, null, 3);
+      P.add(new T.SphereGeometry(HR * 1.24, 30, 14, 0, Math.PI * 2, 0, 1.5), L.hatC, [0, HY + HR * 0.36, -HR * 0.08], [-0.2, 0, 0], [1, 1.02, 1], 7, 3);
+      ring(HR * 1.18, HR * 0.17, mixc(L.hatC, '#ffffff', 0.25), [0, HY + HR * 0.5, -HR * 0.06], [Math.PI / 2 - 0.2, 0, 0], [1, 1, 1.15], 7, 3);
+      ball(HR * 0.36, mixc(L.hatC, '#ffffff', 0.45), [0, HY + HR * 1.74, -HR * 0.36], null, 14, 10, 7, null, 3);
     } else if (L.hat === 'ベレー') {
-      ball(1, L.hatC, [HR * 0.18, HY + HR * 0.95, -HR * 0.08], [HR * 1.22, HR * 0.4, HR * 1.18], 24, 10, 7, [0.1, 0, -0.2], 3);
-      tube(V(HR * 0.22, HY + HR * 1.28, -HR * 0.08), V(HR * 0.24, HY + HR * 1.42, -HR * 0.08), HR * 0.03, HR * 0.02, L.hatC, 7, 6);
-    }
-
-    if (L.hat === 'キャップ') {
-      P.add(new T.SphereGeometry(HR * 1.13, 26, 10, 0, Math.PI * 2, 0, 1.3), L.hatC, [0, HY + HR * 0.4, -HR * 0.05], [-0.18, 0, 0], [1, 0.95, 1.04], 7, 3);
-      P.add(new T.CylinderGeometry(HR * 0.66, HR * 0.66, HR * 0.06, 22, 1, false, -Math.PI / 2, Math.PI), L.hatC, [0, HY + HR * 0.68, HR * 0.72], [-0.28, 0, 0], [1.05, 1, 1.1], 7, 3);
-      ball(HR * 0.09, L.top2 || L.hatC, [0, HY + HR * 1.36, -HR * 0.12], null, 8, 6, 7);
+      ball(1, L.hatC, [HR * 0.2, HY + HR * 1.0, -HR * 0.12], [HR * 1.3, HR * 0.46, HR * 1.22], 26, 12, 7, [-0.1, 0, -0.24], 3);
+      ring(HR * 0.98, HR * 0.09, mixc(L.hatC, '#201018', 0.3), [HR * 0.06, HY + HR * 0.8, -HR * 0.08], [Math.PI / 2 - 0.12, 0.16, 0], null, 7, 3);
+      tube(V(HR * 0.3, HY + HR * 1.4, -HR * 0.12), V(HR * 0.36, HY + HR * 1.62, -HR * 0.12), HR * 0.05, HR * 0.035, L.hatC, 7, 7);
+    } else if (L.hat === 'キャップ') {
+      P.add(new T.SphereGeometry(HR * 1.22, 28, 12, 0, Math.PI * 2, 0, 1.42), L.hatC, [0, HY + HR * 0.36, -HR * 0.08], [-0.2, 0, 0], [1, 0.92, 1.02], 7, 3);
+      ball(1, mixc(L.hatC, '#201018', 0.18), [0, HY + HR * 0.56, HR * 1.12], [HR * 0.82, HR * 0.07, HR * 0.66], 20, 8, 7, [0.2, 0, 0], 3);   // つば
+      ball(HR * 0.1, T2, [0, HY + HR * 1.47, -HR * 0.3], [1, 0.7, 1], 8, 6, 7);
+      ball(HR * 0.24, T2, [0, HY + HR * 1.03, HR * 0.95], [1, 0.9, 0.3], 12, 8, 7, [-0.5, 0, 0]);                                       // 前の まるい しるし
     } else if (L.hat === 'ねこみみ') {
       [1, -1].forEach(function (sd) {
-        P.add(new T.ConeGeometry(HR * 0.32, HR * 0.55, 4, 1), hairC, [sd * HR * 0.62, HY + HR * 1.05, -HR * 0.08], [0.05, Math.PI / 4, -sd * 0.42], [1, 1, 0.5], 7, 1);
-        P.add(new T.ConeGeometry(HR * 0.19, HR * 0.36, 4, 1), '#f7b8c8', [sd * HR * 0.63, HY + HR * 1.02, -HR * 0.03], [0.05, Math.PI / 4, -sd * 0.42], [1, 1, 0.3], 7, 2);
+        P.add(new T.ConeGeometry(HR * 0.4, HR * 0.68, lod ? 10 : 12, 1), hairC, [sd * HR * 0.64, HY + HR * 1.18, -HR * 0.1], [0, 0, -sd * 0.4], [1, 1, 0.55], 7, 1);
+        P.add(new T.ConeGeometry(HR * 0.25, HR * 0.46, lod ? 10 : 12, 1), '#f7b0c4', [sd * HR * 0.65, HY + HR * 1.13, HR * 0.05], [0, 0, -sd * 0.4], [1, 1, 0.4], 7, 0);
       });
     } else if (L.hat === 'リボン') {
-      var rbC = L.hatC; ball(HR * 0.1, rbC, [HR * 0.55, HY + HR * 0.92, HR * 0.05], null, 8, 6, 7);
-      [1, -1].forEach(function (sd) { P.add(new T.ConeGeometry(HR * 0.22, HR * 0.38, 4, 1), rbC, [HR * 0.55 + sd * HR * 0.2, HY + HR * 0.94, HR * 0.05], [0, 0, sd * Math.PI / 2 - 0.15 * sd], [1, 1, 0.45], 7, 3); });
+      var bx = HR * 0.62, by = HY + HR * 0.98, bz = HR * 0.25;
+      [1, -1].forEach(function (sd) { ball(HR * 0.3, L.hatC, [bx + sd * HR * 0.27, by + sd * -HR * 0.13 + HR * 0.04, bz], [1.05, 0.72, 0.42], 12, 8, 7, [0, 0, sd * 0.35 - 0.45], 3); });
+      ball(HR * 0.13, mixc(L.hatC, '#ffffff', 0.3), [bx, by, bz + HR * 0.08], null, 10, 7, 7, null, 3);
     } else if (L.hat === 'サンタ') {
-      P.add(new T.ConeGeometry(HR * 1.08, HR * 1.5, 20, 4, true), '#d23a3a', [HR * 0.1, HY + HR * 1.25, -HR * 0.1], [-0.25, 0, -0.35], null, 7, 3);
-      P.add(new T.TorusGeometry(HR * 1.06, HR * 0.17, 10, 30), '#fff7f0', [0, HY + HR * 0.6, -HR * 0.03], [Math.PI / 2 - 0.16, 0, 0], null, 7, 3);
-      ball(HR * 0.22, '#fff7f0', [HR * 0.72, HY + HR * 1.78, -HR * 0.52], null, 12, 8, 7, null, 3);
+      sw([V(0, HY + HR * 0.5, -HR * 0.06), V(HR * 0.03, HY + HR * 1.0, -HR * 0.12), V(HR * 0.2, HY + HR * 1.5, -HR * 0.22), V(HR * 0.62, HY + HR * 1.78, -HR * 0.3), V(HR * 1.02, HY + HR * 1.55, -HR * 0.3)], [HR * 1.2, HR * 1.02, HR * 0.66, HR * 0.36, HR * 0.12], '#d8353c', 7, 3, 22);
+      ring(HR * 1.18, HR * 0.2, '#fff7f0', [0, HY + HR * 0.52, -HR * 0.06], [Math.PI / 2 - 0.18, 0, 0], [1, 1, 1.05], 7, 3);
+      ball(HR * 0.27, '#fff7f0', [HR * 1.1, HY + HR * 1.44, -HR * 0.3], null, 12, 8, 7, null, 3);
     }
     // ===== 小物: イヤーマフ・ヘッドホン =====
     if (L.item === 'イヤーマフ' || L.item === 'ヘッドホン') {
       var ic = L.itemC, mf = L.item === 'イヤーマフ';
-      [1, -1].forEach(function (sd) { ball(HR * (mf ? 0.32 : 0.28), ic, [sd * HR * 1.02, HY - HR * 0.05, -HR * 0.02], [0.6, 1, 1], 12, 8, 7, null, mf ? 3 : 0); });
-      P.add(new T.TorusGeometry(HR * 1.08, HR * 0.05, 6, 24, Math.PI), mf ? (L.top2 || ic) : '#3a3a44', [0, HY + HR * 0.02, -HR * 0.06], [0, 0, 0], [1, 1.12, 1], 7);
+      [1, -1].forEach(function (sd) { ball(HR * (mf ? 0.38 : 0.33), ic, [sd * HR * 1.16, HY - HR * 0.08, -HR * 0.02], [0.62, 1, 1], 14, 9, 7, null, mf ? 3 : 0); if (!mf) ball(HR * 0.2, mixc(ic, '#ffffff', 0.5), [sd * HR * 1.33, HY - HR * 0.08, -HR * 0.02], [0.4, 1, 1], 10, 7, 7); });
+      P.add(new T.TorusGeometry(HR * 1.24, HR * 0.07, 8, 26, Math.PI), mf ? T2 : '#3a3a44', [0, HY - HR * 0.02, -HR * 0.06], null, [1, 1.04, 1.2], 7);
     }
     var body = new T.BufferGeometry();
     body.setAttribute('position', new T.BufferAttribute(new Float32Array(P.p), 3));
@@ -350,17 +386,18 @@
     body.setAttribute('color', new T.BufferAttribute(new Float32Array(P.c), 3));
     body.setAttribute('aP', new T.BufferAttribute(new Float32Array(P.k), 1));
     body.setAttribute('aM', new T.BufferAttribute(new Float32Array(P.m), 1));
-    var hatTop = L.hat === 'ニット' ? 2.05 : L.hat === 'サンタ' ? 2.1 : L.hat === 'ねこみみ' ? 1.65 : L.hat === 'ベレー' ? 1.45 : 1.25;
+    var hatTop = L.hat === 'ニット' ? 2.1 : L.hat === 'サンタ' ? 2.05 : L.hat === 'ねこみみ' ? 1.55 : L.hat === 'ベレー' ? 1.62 : L.hat === 'キャップ' ? 1.52 : (st === 'おだんご' ? 1.42 : (st === 'ツンツン' ? 1.45 : 1.18));
     return { geo: body, D: D, tris: P.tris(), top: HY + HR * hatTop, faceAt: { y: HY, r: HR },
-      joints: { S: [SH - 0.016, NK - 0.065 * s], E: D.ARM * 0.47, HIP: HIP, NECK: NK - 0.02 } };
+      joints: { S: [SH - 0.016, NK - 0.085 * s], E: D.ARM * 0.47, EO: EO, HAND: [WO[0] + 0.004, WO[1] - 0.036 * s, WO[2] + 0.006], HIP: HIP, NECK: NK - 0.02 } };
   }
+  function lumOf(hex) { var c = parseInt(String(hex).slice(1), 16); return ((c >> 16) * 0.3 + ((c >> 8) & 255) * 0.59 + (c & 255) * 0.11) / 255; }
 
   // ---------- ポーズ(しるしの部分を回す) ----------
   // lean: 体重をのせる足(1/-1)・tilt: 首のかしげ・arm: [左, 右] = [肩の前後, 肩の開き, ひじの曲げ]
   var POSES = {
     'たつ': { lean: 1, tilt: 0.1, arm: [[0.12, 0.05, 0.35], [0.1, 0.08, 0.5]] },
-    'てをふる': { lean: -1, tilt: -0.12, arm: [[0.1, 0.05, 0.3], [0.2, 2.35, 1.35]] },
-    'ばんざい': { lean: 0, tilt: 0.05, arm: [[0.15, 2.7, 0.35], [0.15, 2.7, 0.35]] },
+    'てをふる': { lean: -1, tilt: -0.12, arm: [[0.1, 0.05, 0.3], [0.1, 2.05, 0.5]] },
+    'ばんざい': { lean: 0, tilt: 0.05, arm: [[0.1, 2.2, 0.2], [0.1, 2.2, 0.2]] },
     'ガッツ': { lean: 1, tilt: 0.14, arm: [[0.1, 0.06, 0.4], [0.55, 0.32, 2.05]] }
   };
   function pose(T, B, name) {
@@ -370,7 +407,7 @@
     var Q = function (x, y, z) { return new T.Quaternion().setFromEuler(new T.Euler(x, y, z, 'YXZ')); };
     [0, 1].forEach(function (ai) {
       var sd = ai === 0 ? 1 : -1, a = pz.arm[ai], S = new T.Vector3(sd * J.S[0], J.S[1], 0);
-      var qU = Q(-a[0], 0, sd * a[1]), E = new T.Vector3(sd * 0.02, -J.E, -0.012).applyQuaternion(qU).add(S);
+      var qU = Q(-a[0], 0, sd * a[1]), E = new T.Vector3(sd * J.EO[0], J.EO[1], J.EO[2]).applyQuaternion(qU).add(S);
       var qL = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0).applyQuaternion(qU), -a[2]);
       for (var i2 = 0; i2 < K.count; i2++) {
         var k2 = K.getX(i2);
@@ -388,60 +425,66 @@
     g.computeBoundingSphere(); return g;
   }
 
-  // ---------- 顔の絵 ----------
+  // ---------- 顔の絵(2026-12-25 描き直し: 大きな うるんだ目・同じ向きの ひかり・ふんわりした ほお・小さな口) ----------
   function face(L, kind) {
     var S = 512, cv = document.createElement('canvas'); cv.width = cv.height = S;
-    var g = cv.getContext('2d'), eye = EYE_C[L.eye] || EYE_C[0], line = '#3a2228';
+    var g = cv.getContext('2d'), eye = EYE_C[L.eye] || EYE_C[0], line = '#3b2430', KR = L.kao === 'きりっ', PI = Math.PI;
     kind = kind || L.face || 'えがお';
-    g.scale(2, 2);   // 256 の座標で描く
-    function ell(x, y, rx, ry, col, a, rot) { g.save(); g.globalAlpha = a == null ? 1 : a; g.fillStyle = col; g.beginPath(); g.ellipse(x, y, rx, ry, rot || 0, 0, Math.PI * 2); g.fill(); g.restore(); }
-    [1, -1].forEach(function (sd) {   // ほお
-      var cx = 128 + sd * 60, cy = 160, gr = g.createRadialGradient(cx, cy, 2, cx, cy, 24);
-      var bk = L.kao === 'きりっ' ? 0.18 : 0.5; gr.addColorStop(0, 'rgba(255,120,140,' + bk + ')'); gr.addColorStop(1, 'rgba(255,120,140,0)'); g.fillStyle = gr; g.fillRect(cx - 28, cy - 28, 56, 56);
-      if (L.kao === 'きりっ') return;
-      g.strokeStyle = 'rgba(230,90,110,0.55)'; g.lineWidth = 1.6; g.lineCap = 'round';
-      for (var q = -1; q <= 1; q++) { g.beginPath(); g.moveTo(cx + q * 7 - 3, cy + 4); g.lineTo(cx + q * 7 + 3, cy - 4); g.stroke(); }
+    var happy = kind === 'にこっ', surprise = kind === 'びっくり', calm = kind === 'ほほえみ';
+    g.scale(2, 2);   // 256 の座標で描く(まん中 128・頭の半径 = およそ 158)
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    function ell(x, y, rx, ry, col, a, rot) { g.save(); g.globalAlpha = a == null ? 1 : a; g.fillStyle = col; g.beginPath(); g.ellipse(x, y, rx, ry, rot || 0, 0, PI * 2); g.fill(); g.restore(); }
+    var EX = KR ? 47 : 52, EY = KR ? 138 : 142, RX = KR ? 24 : 28.5, RY = surprise ? (KR ? 29 : 37) : (KR ? 25 : 34.5);
+    [1, -1].forEach(function (sd) {   // ほお(ふんわり 横長)
+      var cx = 128 + sd * (KR ? 74 : 80), cy = EY + (KR ? 33 : 36), al = KR ? 0.2 : 0.55; g.save(); g.translate(cx, cy); g.scale(1.35, 0.85);
+      var gr = g.createRadialGradient(0, 0, 1, 0, 0, 19); gr.addColorStop(0, 'rgba(255,112,128,' + al + ')'); gr.addColorStop(0.55, 'rgba(255,120,135,' + al * 0.6 + ')'); gr.addColorStop(1, 'rgba(255,120,135,0)'); g.fillStyle = gr; g.fillRect(-20, -20, 40, 40); g.restore();
+      if (!KR) ell(cx - 7, cy - 4, 3.4, 2, '#ffffff', 0.45, -0.4);
     });
-    var happy = kind === 'にこっ', surprise = kind === 'びっくり', KR = L.kao === 'きりっ';
     [1, -1].forEach(function (sd) {
-      var cx = 128 + sd * 42, cy = 124, rx = KR ? 19 : 21, ry = KR ? (surprise ? 23 : 19) : (surprise ? 29 : 27);
-      g.strokeStyle = '#5a3a30'; g.lineWidth = KR ? 5.2 : 3.2; g.lineCap = 'round';   // まゆ(きりっは 太く まっすぐ 少し上がる)
-      if (KR) { g.beginPath(); g.moveTo(cx - sd * 16, cy - (surprise ? 38 : 30)); g.quadraticCurveTo(cx + sd * 2, cy - (surprise ? 44 : 35), cx + sd * 18, cy - (surprise ? 40 : 34)); g.stroke(); }
-      else { g.beginPath(); g.moveTo(cx - sd * 14, cy - (surprise ? 46 : 40)); g.quadraticCurveTo(cx + sd * 2, cy - (surprise ? 52 : 45), cx + sd * 17, cy - (surprise ? 46 : 41)); g.stroke(); }
-      if (happy) {
-        g.strokeStyle = line; g.lineWidth = 5; g.beginPath(); g.arc(cx, cy + 10, 17, Math.PI * 1.12, Math.PI * 1.88); g.stroke();
-        g.lineWidth = 3; g.beginPath(); g.moveTo(cx + sd * 16, cy + 2); g.lineTo(cx + sd * 22, cy - 2); g.stroke(); return;
+      var cx = 128 + sd * EX, cy = EY, rx = RX, ry = RY, X = function (v) { return cx + sd * v; };   // X(+) = 顔の 外がわ
+      // まゆ
+      var by = cy - ry - (surprise ? 15 : 10); g.strokeStyle = '#6a4438'; g.lineWidth = KR ? 5 : 4; g.globalAlpha = 0.85; g.beginPath();
+      if (KR) { g.moveTo(X(-15), by + 5); g.quadraticCurveTo(X(3), by - 3, X(20), by - 1); } else { g.moveTo(X(-11), by + 2); g.quadraticCurveTo(X(2), by - 5, X(15), by + 2); }
+      g.stroke(); g.globalAlpha = 1;
+      if (happy) {                       // にこっ: 弓なりの 目
+        g.strokeStyle = line; g.lineWidth = KR ? 5.5 : 6; g.beginPath(); g.moveTo(cx - rx * 0.92, cy + 7); g.quadraticCurveTo(cx, cy - (KR ? 14 : 19), cx + rx * 0.92, cy + 7); g.stroke();
+        if (!KR) { g.lineWidth = 3.4; g.beginPath(); g.moveTo(X(rx * 0.86), cy + 3); g.lineTo(X(rx * 1.2), cy - 3); g.stroke(); }
+        return;
       }
-      ell(cx, cy, rx, ry, '#ffffff');
-      g.save(); g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); g.clip();
-      ell(cx, cy - ry * 0.85, rx * 1.2, ry * 0.45, 'rgba(120,110,160,0.35)');
-      var ix = cx + sd * 1, iy = cy + 3, irx = rx * 0.86, iry = ry * 0.9;
-      var gr2 = g.createLinearGradient(0, iy - iry, 0, iy + iry); gr2.addColorStop(0, '#24161c'); gr2.addColorStop(0.35, shade(eye, -0.35)); gr2.addColorStop(0.75, eye); gr2.addColorStop(1, shade(eye, 0.55));
-      ell(ix, iy, irx, iry, gr2);
-      g.strokeStyle = shade(eye, -0.5); g.lineWidth = 1.5; g.beginPath(); g.ellipse(ix, iy, irx, iry, 0, 0, Math.PI * 2); g.stroke();
-      ell(ix, iy + 2, irx * 0.42, iry * 0.46, '#1a1014');
-      ell(ix, iy + iry * 0.55, irx * 0.6, iry * 0.22, shade(eye, 0.7), 0.6);
-      ell(ix - sd * irx * 0.35, iy - iry * 0.42, irx * 0.34, iry * 0.26, '#ffffff', 0.98, -0.4 * sd);
-      ell(ix + sd * irx * 0.3, iy + iry * 0.4, irx * 0.14, iry * 0.12, '#ffffff', 0.9);
-      ell(ix + sd * irx * 0.45, iy - iry * 0.1, 1.6, 1.6, '#ffffff', 0.8);
+      var top = calm ? 0.12 : 0;         // ほほえみは 少し 目を ほそめる
+      g.save(); g.beginPath();
+      if (KR) { g.moveTo(X(-rx), cy + 2); g.bezierCurveTo(X(-rx * 0.8), cy - ry * 0.95, X(rx * 0.5), cy - ry * 1.25, X(rx * 1.05), cy - ry * 0.32); g.bezierCurveTo(X(rx * 1.0), cy + ry * 0.75, X(rx * 0.45), cy + ry, X(0), cy + ry * 0.98); g.bezierCurveTo(X(-rx * 0.7), cy + ry * 0.95, X(-rx), cy + ry * 0.5, X(-rx), cy + 2); }
+      else g.ellipse(cx, cy, rx, ry, 0, 0, PI * 2);
+      g.clip(); g.fillStyle = '#ffffff'; g.fillRect(cx - 40, cy - 45, 80, 90);
+      var ix = X(-1.5), iy = cy + ry * 0.06, irx = rx * (surprise ? 0.74 : 0.86), iry = ry * (surprise ? 0.78 : (KR ? 1.0 : 0.94));
+      var gr2 = g.createLinearGradient(0, iy - iry, 0, iy + iry); gr2.addColorStop(0, shade(eye, -0.78)); gr2.addColorStop(0.42, shade(eye, -0.38)); gr2.addColorStop(0.78, shade(eye, 0.12)); gr2.addColorStop(1, shade(eye, 0.6));
+      ell(ix, iy, irx, iry, shade(eye, -0.72)); ell(ix, iy + 0.4, irx - 2, iry - 2, gr2);
+      ell(ix, iy + iry * 0.02, irx * 0.46, iry * 0.5, shade(eye, -0.86));                        // ひとみ
+      g.save(); g.globalAlpha = 0.75; g.fillStyle = shade(eye, 0.72); g.beginPath(); g.ellipse(ix, iy + iry * 0.52, irx * 0.66, iry * 0.32, 0, 0, PI); g.fill(); g.restore();   // 下の 明るい うるおい
+      ell(cx, cy - ry * 1.02, rx * 1.3, ry * (0.42 + top), 'rgba(60,34,60,0.34)');                // まつげの影
+      ell(ix - irx * 0.36, iy - iry * 0.4, irx * 0.36, iry * 0.3, '#ffffff', 1, -0.25);            // ひかりは 両目とも 同じ がわ
+      ell(ix + irx * 0.42, iy + iry * 0.36, irx * 0.17, iry * 0.14, '#ffffff', 0.95);
+      if (!KR) ell(ix + irx * 0.5, iy - iry * 0.32, irx * 0.09, iry * 0.08, '#ffffff', 0.85);
       g.restore();
-      g.strokeStyle = line; g.lineCap = 'round'; g.lineJoin = 'round';
-      g.lineWidth = 5.5; g.beginPath(); g.ellipse(cx, cy + 1, rx + 1, ry + 1, 0, Math.PI * 1.05, Math.PI * 1.95); g.stroke();
-      if (!KR) { g.lineWidth = 3.5; g.beginPath(); g.moveTo(cx + sd * (rx - 1), cy - ry * 0.45); g.quadraticCurveTo(cx + sd * (rx + 6), cy - ry * 0.6, cx + sd * (rx + 9), cy - ry * 0.85); g.stroke();
-      g.lineWidth = 2.5; g.beginPath(); g.moveTo(cx + sd * (rx + 1), cy - ry * 0.2); g.lineTo(cx + sd * (rx + 7), cy - ry * 0.3); g.stroke(); }
-      g.lineWidth = 2; g.globalAlpha = 0.8; g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, Math.PI * (sd > 0 ? 0.08 : 0.55), Math.PI * (sd > 0 ? 0.45 : 0.92)); g.stroke();
-      if (!KR) { g.lineWidth = 1.5; g.beginPath(); g.moveTo(cx + sd * rx * 0.78, cy + ry * 0.7); g.lineTo(cx + sd * rx * 0.95, cy + ry * 0.92); g.stroke(); } g.globalAlpha = 1;
+      // 上の まつげ: まん中が 太く・外がわで ぴんと はねる(ぬりつぶした形)
+      g.fillStyle = line; g.beginPath();
+      if (KR) { g.moveTo(X(-rx - 1.5), cy + 1); g.bezierCurveTo(X(-rx * 0.85), cy - ry * 1.05, X(rx * 0.5), cy - ry * 1.42, X(rx + 6), cy - ry * 0.62); g.lineTo(X(rx + 1), cy - ry * 0.2); g.bezierCurveTo(X(rx * 0.5), cy - ry * 0.98, X(-rx * 0.65), cy - ry * 0.78, X(-rx - 1.5), cy + 1); }
+      else { g.moveTo(X(-rx - 0.5), cy - ry * 0.25); g.bezierCurveTo(X(-rx * 0.9), cy - ry * 1.16, X(rx * 0.75), cy - ry * 1.36, X(rx + 2), cy - ry * 0.52); g.quadraticCurveTo(X(rx + 6), cy - ry * 0.62, X(rx + 9), cy - ry * 0.86); g.quadraticCurveTo(X(rx + 7), cy - ry * 0.32, X(rx + 0.5), cy - ry * 0.14); g.bezierCurveTo(X(rx * 0.68), cy - ry * (1.02 - top), X(-rx * 0.72), cy - ry * (0.98 - top), X(-rx - 0.5), cy - ry * 0.25); }
+      g.fill();
+      g.strokeStyle = line; g.globalAlpha = 0.6; g.lineWidth = 2; g.beginPath(); g.moveTo(X(-rx * 0.4), cy + ry * (KR ? 0.97 : 0.95)); g.quadraticCurveTo(X(rx * 0.35), cy + ry * 1.05, X(rx * 0.78), cy + ry * 0.68); g.stroke(); g.globalAlpha = 1;
     });
-    if (L.item === 'メガネ') { g.strokeStyle = L.itemC || '#3a2a2a'; g.lineWidth = 3.2; [1, -1].forEach(function (sd) { g.beginPath(); g.roundRect ? g.roundRect(128 + sd * 42 - 27, 100, 54, 48, 14) : g.rect(128 + sd * 42 - 27, 100, 54, 48); g.stroke(); }); g.beginPath(); g.moveTo(113, 116); g.quadraticCurveTo(128, 110, 143, 116); g.stroke(); g.fillStyle = 'rgba(200,230,255,0.12)'; g.fillRect(74, 100, 108, 48); }
-    g.strokeStyle = 'rgba(190,110,100,0.8)'; g.lineWidth = 2; g.beginPath(); g.moveTo(129, 150); g.lineTo(127, 155); g.stroke();
-    g.lineWidth = 2.6; g.strokeStyle = '#7a2e34'; g.lineJoin = 'round';
-    if (KR) g.strokeStyle = '#6a3a34';
-    if ((kind === 'えがお' || happy) && KR) { g.fillStyle = '#7a3a3a'; g.beginPath(); g.moveTo(117, 166); g.quadraticCurveTo(128, 180, 139, 166); g.quadraticCurveTo(128, 169, 117, 166); g.fill(); g.stroke(); }
+    if (L.item === 'メガネ') {
+      var gc = L.itemC || '#3a2a2a'; g.strokeStyle = gc; g.lineWidth = 4.4;
+      [1, -1].forEach(function (sd) { var x = 128 + sd * EX; g.fillStyle = 'rgba(214,236,255,0.16)'; g.beginPath(); g.ellipse(x, EY + 1, 38, 37, 0, 0, PI * 2); g.fill(); g.stroke(); g.strokeStyle = 'rgba(255,255,255,0.6)'; g.lineWidth = 3; g.beginPath(); g.arc(x, EY + 1, 31, PI * 1.12, PI * 1.34); g.stroke(); g.strokeStyle = gc; g.lineWidth = 4.4; g.beginPath(); g.moveTo(x + sd * 38, EY - 4); g.lineTo(x + sd * 54, EY - 9); g.stroke(); });
+      g.beginPath(); g.moveTo(128 - EX + 37, EY - 4); g.quadraticCurveTo(128, EY - 12, 128 + EX - 37, EY - 4); g.stroke();
+    }
+    g.strokeStyle = 'rgba(200,104,92,0.75)'; g.lineWidth = 2.6; g.beginPath(); g.moveTo(126.5, 168); g.quadraticCurveTo(128.5, 170, 130.5, 168); g.stroke();   // 鼻は 小さな 影だけ
+    var my = KR ? 180 : 183; g.strokeStyle = KR ? '#6e3636' : '#8a3440'; g.lineWidth = 2.8;
+    if (surprise) { ell(128, my + 4, 6.5, 8, '#9a3440'); ell(128, my + 8, 4, 3, '#ff8f9b'); }
     else if (kind === 'えがお' || happy) {
-      g.fillStyle = '#9a3440'; g.beginPath(); g.moveTo(114, 166); g.quadraticCurveTo(128, 186, 142, 166); g.quadraticCurveTo(128, 170, 114, 166); g.fill(); g.stroke();
-      g.save(); g.clip(); ell(128, 181, 9, 6, '#ff8a96'); g.restore();
-    } else if (surprise) { ell(128, 172, 6, 8, '#9a3440'); g.stroke(); }
-    else { g.beginPath(); g.moveTo(119, 168); g.quadraticCurveTo(128, 174, 137, 168); g.stroke(); }
+      var mw = KR ? 11 : 12.5, mh = KR ? 9 : 13; g.fillStyle = '#93323f'; g.beginPath(); g.moveTo(128 - mw, my); g.quadraticCurveTo(128, my + 3.5, 128 + mw, my); g.bezierCurveTo(128 + mw * 0.85, my + mh, 128 - mw * 0.85, my + mh, 128 - mw, my); g.closePath();
+      g.save(); g.fill(); g.clip(); ell(128, my + mh * 0.92, mw * 0.62, mh * 0.42, '#ff8f9b'); g.restore(); g.stroke();
+    } else { g.beginPath(); g.moveTo(119, my + 1); g.quadraticCurveTo(128, my + 8, 137, my + 1); g.stroke(); }
     return cv;
   }
   function shade(hex, t) { var c = parseInt(hex.slice(1), 16), r = c >> 16, gg = (c >> 8) & 255, b = c & 255; if (t > 0) { r += (255 - r) * t; gg += (255 - gg) * t; b += (255 - b) * t; } else { r *= 1 + t; gg *= 1 + t; b *= 1 + t; } return 'rgb(' + (r | 0) + ',' + (gg | 0) + ',' + (b | 0) + ')'; }
@@ -491,6 +534,6 @@
     return grp;
   }
 
-  window.OBRA_avatar2 = { LOOKS: LOOKS, SKINS: SKINS, HAIR_C: HAIR_C, EYE_C: EYE_C, PAL: PAL, SWATCH: SWATCH, OPT: OPT, POSES: POSES,
+  window.OBRA_avatar2 = { LOOKS: LOOKS, kisetsuOK: kisetsuOK, SKINS: SKINS, HAIR_C: HAIR_C, EYE_C: EYE_C, PAL: PAL, SWATCH: SWATCH, OPT: OPT, POSES: POSES,
     build: build, pose: pose, face: face, doll: doll, encode: encode, decode: decode, fromOld: fromOld, lookKey: lookKey, omakase: omakase, copy: copy, islandGeo: islandGeo };
 })();

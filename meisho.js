@@ -238,8 +238,9 @@
     c.pt = function (t, s, h) { var th = c.thAt(s); return P(c.cx + (c.a0 + t) * Math.cos(th), c.cy + (c.b0 + t) * Math.sin(th), h); };
     c.ptTh = function (t, th, h) { return P(c.cx + (c.a0 + t) * Math.cos(th), c.cy + (c.b0 + t) * Math.sin(th), h); };
     var X = D['クリスマス'] || {};
+    c.fuyu = !!X['ある'] && (!window.OBRA_KOYOMI || OBRA_KOYOMI.fuyu());   // リンクと 光の天蓋は 冬のあいだ(年末・お正月も)
     c.xmas = !!X['ある'] && (!window.OBRA_KOYOMI || OBRA_KOYOMI.is('xmas'));   // こよみ(kazari.json)でクリスマスの季節だけ
-    c.treeR = c.xmas ? 2.6 : 0;
+    c.treeR = c.xmas ? 2.6 : (c.fuyu ? 1.6 : 0);
     S.ar = c;
 
     // ② 神殿
@@ -360,7 +361,7 @@
     if (t >= 0.4) return gg > c.z + 3;                                  // 客席と、舞台のまわりの通路
     if (t >= 0) return false;                                           // 舞台のまわりの壁と手すり
     if (gg > c.z + 3) return false;
-    if (c.xmas && dx * dx + dy * dy < c.treeR * c.treeR) return false;  // ツリーの幹
+    if (c.fuyu && dx * dx + dy * dy < c.treeR * c.treeR) return false;  // ツリーの幹
     return true;                                                        // 舞台(スケートリンク)
   }
   function arGround(x, y, g0) {
@@ -761,13 +762,13 @@
     dec.mesh(stoneMat('arDec', A['夜の灯り'], 1.0, null), false);
     var meshA = B.mesh(mat), meshS = Bs.mesh(mat);
     S.arTri = B.count() + Bs.count();
-    if (c.xmas) buildXmas();
+    if (c.fuyu) buildXmas();
     // 中に入ったら ひとこと
     var inside = false;
     TICKS.push(function () {
       var p = H.getPos(); if (!p || p.view !== 'walk') return;
       var r = Math.hypot((p.x - c.cx) / (c.a0 + tO), (p.y - c.cy) / (c.b0 + tO)), now = r < 0.98;
-      if (now && !inside) H.hint(c.xmas ? '🏛 円形劇場 ・ 冬のスケートリンクと 大きなツリー' : '🏛 円形劇場(コロッセオ風)');
+      if (now && !inside) H.hint(c.xmas ? '🏛 円形劇場 ・ 冬のスケートリンクと 大きなツリー' : c.fuyu ? '🏛 円形劇場 ・ 冬のスケートリンクと 光の天蓋' : '🏛 円形劇場(コロッセオ風)');
       inside = now;
     });
   }
@@ -797,15 +798,16 @@
     }
     bd.cyl(c.cx, c.cy, Ri, Ri, z, z + 0.6, 32, WB, 0.3, 0.3, true);   // 島(雪)
     var GC = X['プレゼント'].map(C);
-    for (i = 0; i < 16; i++) {
+    if (c.xmas) for (i = 0; i < 16; i++) {
       var ga = TAU * i / 16 + rnd() * 0.2, gr = 3.6 + rnd() * 2.6, gs = 0.7 + rnd() * 0.7;
       bd.box(c.cx + gr * Math.cos(ga), c.cy + gr * Math.sin(ga), gs, gs, rnd() * 3, z + 0.6, z + 0.6 + gs * 0.9, GC[i % GC.length], 0.5, 0.5);
     }
     bd.mesh(stoneMat('xmasBd', '#ffd9a0', 0.6, null));
     // ツリー: 段の円すい(ぎざぎざの枝先)
     var tr = new Bld(), TH = TR['高さ'], R0 = TR['下の半径'], NL = TR['段'], G1 = C(TR['緑']), G2 = C(TR['緑2']), base = z + 0.6;
-    tr.cyl(c.cx, c.cy, 0.9, 0.7, base, base + 2.2, 8, C('#4a3020'), 0, 0);
-    for (var l = 0; l < NL; l++) {
+    if (c.xmas) tr.cyl(c.cx, c.cy, 0.9, 0.7, base, base + 2.2, 8, C('#4a3020'), 0, 0);
+    else tr.cyl(c.cx, c.cy, 0.55, 0.3, base, base + TH - 2, 10, C('#e9dfc8'), 0.25, 0.15);   // 年末・お正月: ツリーのかわりに 光の柱(天蓋の ひもを 支える)
+    for (var l = 0; l < (c.xmas ? NL : 0); l++) {
       var f0 = l / NL, hb = base + 1.6 + (TH - 3) * f0 * 0.92, ht = hb + (TH - 3) / NL * 1.9, rb = R0 * (1 - f0 * 0.86), seg = 18;
       for (var s = 0; s < seg; s++) {
         var q0 = TAU * s / seg + l * 0.4, q1 = TAU * (s + 1) / seg + l * 0.4, qm = (q0 + q1) / 2, rr = rb * 1.12;
@@ -824,20 +826,21 @@
     for (i = 0; i < 10; i++) { var p2 = sp[i], q2 = sp[(i + 1) % 10]; st.quad(P(c.cx + p2[0], c.cy, sh + p2[1]), P(c.cx + q2[0], c.cy, sh + q2[1]), P(c.cx, c.cy + 0.35, sh), P(c.cx, c.cy - 0.35, sh), SC2, 1); }
     var stM = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: new THREE.Color('#ffc040'), emissiveMap: MATS.ramp, emissiveIntensity: 0, side: THREE.DoubleSide });
     H.glow(stM, 2.2); stM.userData.always = 0.45;
-    var star = st.mesh(stM, false);
+    if (c.xmas) st.mesh(stM, false);
     // 飾り玉
-    var ON = TR['飾り玉の数'], OC = TR['飾り玉の色'].map(function (h) { return new THREE.Color(h); });
+    var ON = c.xmas ? TR['飾り玉の数'] : 0, OC = TR['飾り玉の色'].map(function (h) { return new THREE.Color(h); });
     var orn = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.42, 1), new THREE.MeshPhongMaterial({ shininess: 90, specular: 0xffffff }), ON), mm = new THREE.Matrix4();
     for (i = 0; i < ON; i++) {
       var f = Math.pow(rnd(), 0.8), hh = base + 2.2 + (TH - 4.5) * f, rad2 = R0 * (1 - (hh - base - 1.6) / (TH - 1.2) * 0.98) * 0.92 + 0.2, aa = rnd() * TAU, sc = 0.7 + rnd() * 0.6;
       mm.makeScale(sc, sc, sc); mm.setPosition(c.cx + rad2 * Math.cos(aa), hh, -(c.cy + rad2 * Math.sin(aa))); orn.setMatrixAt(i, mm); orn.setColorAt(i, OC[i % OC.length]);
     }
-    orn.castShadow = true; orn.userData.meisho = true; H.scene.add(orn); TRI += ON * 80;
+    orn.castShadow = true; orn.userData.meisho = true; if (ON) H.scene.add(orn); TRI += ON * 80;
     // 電球: ツリーのらせん・光の天蓋(ツリーの上から 舞台のまわりの手すりへ)・手すりの光
-    var bl = new Bulbs(), EC = EL['色'].map(C), warm = C('#ffd9a0');
+    var bl = new Bulbs(), EC = (c.xmas ? EL['色'] : OBRA_KOYOMI.is('oshougatsu') ? ['#ff5a4a', '#fff4e6', '#ffd27a', '#fff4e6'] : ['#ffd27a', '#fff4e6', '#ffe2a8', '#fff0d0']).map(C), warm = C('#ffd9a0');
     var NB = EL['ツリーの電球'];
     for (i = 0; i < NB; i++) {
       var ff = i / NB, h2 = base + 1.8 + (TH - 2.5) * ff, r2 = R0 * (1 - (h2 - base - 1.6) / (TH - 1.2) * 0.98) + 0.25, a2 = ff * TAU * 11 + rnd() * 0.3;
+      if (!c.xmas) { r2 = 0.75 + 0.35 * Math.sin(ff * TAU * 3); if (h2 > base + TH - 2) continue; }
       bl.add(c.cx + r2 * Math.cos(a2), c.cy + r2 * Math.sin(a2), h2, EC[Math.floor(rnd() * EC.length)], 0.17, rnd);
     }
     var NS = EL['光の天蓋の本数'], topH = base + TH - 3.5;
@@ -846,7 +849,7 @@
       var L = Math.hypot(ex - sx, ey - sy), nb = Math.round(L / 1.4), cl2 = i % 2 ? warm : EC[(i >> 1) % EC.length];
       for (var k2 = 0; k2 <= nb; k2++) { var t = k2 / nb, sag = Math.sin(t * Math.PI) * 2.8; bl.add(lerp(sx, ex, t), lerp(sy, ey, t), lerp(topH, eh, t) - sag, cl2, 0.2, rnd); }
     }
-    for (i = 0; i < 520; i++) { var a3 = TAU * i / 520; bl.add(c.cx + (c.a0 + 0.2) * Math.cos(a3), c.cy + (c.b0 + 0.2) * Math.sin(a3), z + c.pod + 1.25, i % 6 === 0 ? C('#ff6b6b') : warm, 0.18, rnd); }
+    for (i = 0; i < 520; i++) { var a3 = TAU * i / 520; bl.add(c.cx + (c.a0 + 0.2) * Math.cos(a3), c.cy + (c.b0 + 0.2) * Math.sin(a3), z + c.pod + 1.25, i % 6 === 0 && !(c.fuyu && !c.xmas && !OBRA_KOYOMI.is('oshougatsu')) ? C('#ff6b6b') : warm, 0.18, rnd); }
     for (i = 0; i < 240; i++) { var a4 = TAU * i / 240; bl.add(c.cx + Ra * Math.cos(a4), c.cy + Rb * Math.sin(a4), z + 1.2, i % 2 ? C('#9fdcff') : C('#ffffff'), 0.14, rnd); }
     bl.points();
   }
@@ -1385,7 +1388,7 @@
     var gdM = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 80, specular: 0xffe7a0, emissive: new THREE.Color('#ffb84a'), emissiveMap: MATS.ramp, emissiveIntensity: 0, side: THREE.DoubleSide }); H.glow(gdM, 1.6); gdM.userData.always = 0.15;
     gd.mesh(gdM, false);
     // 城壁の電球(クリスマス)
-    if (S.ar.xmas) {
+    if (S.ar.fuyu) {
       for (i = 0; i < 40; i++) { var ra = 0.5 + 0.5 * Math.sin(i), sp2 = tz1 + SPH * (i / 40); lightsB.add(tx0 + (TW[0] * 0.42) * (1 - i / 40) * Math.cos(i * 1.3), cy + (TW[0] * 0.42) * (1 - i / 40) * Math.sin(i * 1.3), sp2, C('#ffe9b0'), 0.22); }
       lightsB.points();
     }

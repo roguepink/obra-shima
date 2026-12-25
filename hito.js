@@ -394,9 +394,9 @@
     [1, -1].forEach(function (sd) {
       var ai = sd > 0 ? 0 : 1, a = arm[ai], S = V(sd * J.S[0], J.S[1], 0);
       var qU = new T.Quaternion().setFromEuler(new T.Euler(-a[0], 0, sd * a[1], 'YXZ'));
-      var E = V(sd * 0.02, -J.E, -0.012).applyQuaternion(qU).add(S);
+      var E = V(sd * J.EO[0], J.EO[1], J.EO[2]).applyQuaternion(qU).add(S);
       var qL = new T.Quaternion().setFromAxisAngle(V(1, 0, 0).applyQuaternion(qU), -a[2]);
-      var W0 = V(sd * (D.SH + 0.01 * s) - sd * 0.004, S.y - D.ARM * 0.92 - 0.04 * s, 0.04 * s + 0.004);   // avatar2 の 手の玉の まん中
+      var W0 = V(sd * (J.S[0] + J.HAND[0]), S.y + J.HAND[1], J.HAND[2]);   // avatar2 の 手の玉の まん中
       var hnd = W0.sub(S).applyQuaternion(qU).add(S).sub(E).applyQuaternion(qL).add(E);
       if (hnd.y > HIP * 0.85) hnd.x += lean * 0.012;
       if (X.fat) hnd.x += sd * 0.045 * s;
@@ -408,7 +408,7 @@
     if (X.beard) {
       var big = X.L.hat === 'サンタ';
       ball(HR * (big ? 0.78 : 0.58), X.beard, [0, HY - HR * (big ? 0.72 : 0.62), HR * (big ? 0.42 : 0.4)], big ? [1.2, 1.2, 0.8] : [1.15, 1.0, 0.75], 8, 6);
-      [1, -1].forEach(function (sd) { ball(HR * 0.2, X.beard, [sd * HR * 0.17, HY - HR * 0.36, HR * 0.86], [1.35, 0.62, 0.7], 6, 4); });
+      [1, -1].forEach(function (sd) { ball(HR * 0.2, X.beard, [sd * HR * 0.17, HY - HR * 0.47, HR * 0.86], [1.3, 0.5, 0.7], 6, 4); });
     }
     if (X.hat === '麦わら') {
       P.add(new T.CylinderGeometry(HR * 2.3, HR * 2.3, HR * 0.05, 14), X.hatC, [0, HY + HR * 0.58, -HR * 0.03], [-0.06, 0, 0]);
@@ -426,14 +426,17 @@
       top = HY + HR * 3.2;
     }
     if (X.L.hat === 'サンタ' && X.fat) {   // サンタの服: 黒いベルトと 金の留め金
-      var rB = 0.14 * s, wB = fx(HIP + 0.03);
-      P.add(new T.CylinderGeometry(rB, rB, 0.05 * s, 16, 1, true), '#2b2a2e', [0, HIP + 0.03, 0], null, [1 + 0.3 * wB + 0.04, 1, 1 + 0.38 * wB + 0.04]);
-      P.add(new T.BoxGeometry(0.07 * s, 0.06 * s, 0.02), '#e3c27a', [0, HIP + 0.03, rB * (1 + 0.38 * wB) + 0.012]);
+      var rB = 0.19 * s, wB = fx(HIP + 0.03);
+      P.add(new T.CylinderGeometry(rB, rB, 0.05 * s, 16, 1, true), '#2b2a2e', [0, HIP + 0.03, 0], null, [1 + 0.3 * wB, 1, (1 + 0.38 * wB) * 0.89]);
+      P.add(new T.BoxGeometry(0.07 * s, 0.06 * s, 0.02), '#e3c27a', [0, HIP + 0.03, rB * (1 + 0.38 * wB) * 0.89 + 0.012]);
     }
     if (X.apron) {
-      var skirt = L.bot === 'スカート', zA = (skirt ? 0.19 : 0.145) * s * (X.fat ? 1.3 : 1);   // スカートの すその波が 突きぬけない近さ
-      P.add(new T.BoxGeometry((skirt ? 0.22 : 0.19) * s, 0.36 * s, 0.008), X.apron, [0, HIP - 0.05 * s, zA], [skirt ? -0.3 : -0.08, 0, 0]);
-      P.add(new T.CylinderGeometry(0.125 * s, 0.125 * s, 0.025 * s, 14, 1, true), X.apron, [0, HIP + 0.1 * s, 0], null, X.fat ? [1.32, 1, 1.4] : [1.02, 1, 1.05]);
+      // 服の丸みに そう 前かけ(板だと すそから はみ出す)。上 = 服の上・下 = スカートの すその 少し上
+      var skirt = L.bot === 'スカート', fw = X.fat ? [1.3, 1, 1.24] : [1, 1, 0.9], aT = HIP + 0.075 * s, aM = HIP - 0.02 * s, aB = HIP - (skirt ? 0.105 : 0.15) * s;
+      var r1 = 0.184 * s, r2 = 0.196 * s, r3 = (skirt ? 0.236 : 0.196) * s;
+      P.add(new T.CylinderGeometry(r1, r2, aT - aM, 6, 1, true, -0.62, 1.24), X.apron, [0, (aT + aM) / 2, 0], null, fw);
+      P.add(new T.CylinderGeometry(r2, r3, aM - aB, 6, 1, true, -0.62, 1.24), X.apron, [0, (aM + aB) / 2, 0], null, fw);
+      P.add(new T.CylinderGeometry(r1 + 0.003, r1 + 0.004, 0.026 * s, 14, 1, true), X.apron, [0, aT, 0], null, fw);
     }
     addItem(T, P, X.item, X.itemC, hands.r, hands.l);
     // 顔: 頭そのものに 顔の絵を写す(前から まっすぐ 写す。avatar2 の 顔の板と 同じ写し方)。
@@ -574,6 +577,7 @@
     });
     var tris = 0, verts = 0, t0 = performance.now();
     (DATA['人'] || []).forEach(function (d, i) {
+      if (d['期間'] && window.OBRA_KOYOMI && !OBRA_KOYOMI.inDays(d['期間']['から'], d['期間']['まで'])) return;   // 季節の人(サンタさんなど)は その期間だけ
       if (PEOPLE.length >= 40) return;                  // 多すぎるとスマホが重くなる
       var at = placeOf(d); if (!at) return;
       var md = buildAny(T, d, !!d['ランタン']), sc = md.sc || (d['見た目'] && d['見た目']['大きさ']) || 1;

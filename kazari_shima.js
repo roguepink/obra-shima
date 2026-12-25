@@ -7,7 +7,11 @@
        ツリー・小屋(クリスマスマーケット)・アーチ・トンネル・カーテン・ひも・放射のひも・ひもの道・つり飾り(星・雪の結晶)
        リース・建物の飾り・メリーゴーラウンド・トナカイ(そり)・雪だるま・プレゼント・ランタン・浮かぶランタン・行灯
        じゅうたん(地面の光)・光の彫刻(くじら・イルカ・星・サーフボード)・たき火・光の文字・並べる(くり返し)・天の川
-   ・こよみ(OBRA_KOYOMI): sekkeizu/machi/kazari/kazari.json で「xmas」の季節だけ組み立てる。島じゅうで共通の決まり。
+   ・こよみ(OBRA_KOYOMI): sekkeizu/machi/kazari/kazari.json の季節(xmas・nenmatsu・oshougatsu)ごとに 設計図を えらぶ。島じゅうで共通の決まり。
+       2026-12-26 ノブさん「年末モードから 徐々に。門松など 本当のお正月のものは、31日の夜から1日の朝に変わる時に 一気に」
+       → 日付は 日本時間。飾りや場所に "から": "12-28"・"まで": "12-30" と書くと その日だけ 出る。
+       → 島に居るまま 日づけが変わると、その場で 片づけて 作りかえる(OBRA_KOYOMI.on で 木・タワー・町の電球なども いっしょに)。
+       確かめ用: ?hi=2026-12-31T23:59:30(hi_tameshi.js)
        町の電球(machi.js)・タワー(xmas.js)・円形劇場(meisho.js)・もみの木の飾り(tree.js)も これを見る。
        確かめ用: アドレスに ?kazari=なし / ?kazari=xmas
    ・電球は全部「点」で描く(xmas.js と同じしくみ。何万個でも軽い)。昼は形が見え、夜に光る。
@@ -24,17 +28,17 @@
   function mulberry(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
   // ================= こよみ(季節の飾りを いつ付けるか。島じゅうで共通) =================
-  var KZ = null, kzDone = false, kzWait = [];
-  var KZ_DEF = { 'いまの飾り': '自動', 'こよみ': [{ '部品': 'xmas', 'から': '11-15', 'まで': '12-25' }] };   // こよみが読めないとき
+  var KZ = null, kzDone = false, kzWait = [], kzOn = [], kzSig = null, kzT = 0;
+  function jmd() { var d = new Date(Date.now() + 9 * 3600e3); return (d.getUTCMonth() + 1) * 100 + d.getUTCDate(); }      // 日本の 月日(1231 など)
+  function mdn(s) { var a = String(s).split('-'); return +a[0] * 100 + +a[1]; }
+  function inDays(from, to, md) { md = md || jmd(); var f = from ? mdn(from) : 101, t = to ? mdn(to) : 1231; if (from && !to && f > 1100) t = 630; return f <= t ? (md >= f && md <= t) : (md >= f || md <= t); }   // 年をまたいでも よい
+  var KZ_DEF = { 'いまの飾り': '自動', 'こよみ': [{ '部品': 'xmas', 'から': '11-15', 'まで': '12-25' }, { '部品': 'nenmatsu', 'から': '12-26', 'まで': '12-31' }, { '部品': 'oshougatsu', 'から': '01-01', 'まで': '01-10' }] };   // こよみが読めないとき
   function pick(k) {
     k = k || KZ || KZ_DEF;
     var now = k['いまの飾り'] || '自動';
     if (now !== '自動') return now;
-    var d = new Date(), md = (d.getMonth() + 1) * 100 + d.getDate(), list = k['こよみ'] || [];
-    for (var i = 0; i < list.length; i++) {
-      var a = String(list[i]['から']).split('-'), b = String(list[i]['まで']).split('-'), f = +a[0] * 100 + +a[1], t = +b[0] * 100 + +b[1];
-      if (f <= t ? (md >= f && md <= t) : (md >= f || md <= t)) return list[i]['部品'];
-    }
+    var list = k['こよみ'] || [];
+    for (var i = 0; i < list.length; i++) if (inDays(list[i]['から'], list[i]['まで'])) return list[i]['部品'];
     return 'なし';
   }
   function want() { try { var m = /[?&]kazari=([^&]+)/.exec(location.search); if (m) return decodeURIComponent(m[1]); } catch (e) {} return 'auto'; }
@@ -42,6 +46,16 @@
   var K = window.OBRA_KOYOMI = {
     pick: pick, want: want, now: current,
     is: function (name) { return current() === name; },
+    fuyu: function () { var n = current(); return n === 'xmas' || n === 'nenmatsu' || n === 'oshougatsu'; },      // 冬の灯りの季節(電球を ともす)
+    md: jmd, inDays: inDays,
+    on: function (cb) { kzOn.push(cb); },          // 季節が変わった時に 呼ぶ(cb(新しい季節, 前の季節))
+    check: function (dt) {                         // 1秒ごとに 日づけを見る。変わったら その場で 飾りを 入れかえる
+      kzT += dt; if (kzT < 1 || !kzDone) return; kzT = 0;
+      var n = current(), sig = n + '|' + jmd(); if (kzSig === null) { kzSig = sig; return; } if (sig === kzSig) return;
+      var was = kzSig.split('|')[0]; kzSig = sig;
+      if (n !== was) { console.log('こよみ: ' + was + ' → ' + n); kzOn.forEach(function (cb, i) { setTimeout(function () { try { cb(n, was); } catch (e) { console.error('こよみの切りかえ', e); } }, i * 60); }); }
+      rebuild(n, n !== was);
+    },
     when: function (cb) { if (kzDone) cb(current()); else kzWait.push(cb); },
     zones: [],          // 前からある町の電球を出さない所(光の大通りなど)。shima_xmas.json の「前からある電球を消す所」
     quiet: function (x, y) { var Z = K.zones; for (var i = 0; i < Z.length; i++) { var q = Z[i]; if (x > q[0] && x < q[2] && y > q[1] && y < q[3]) return true; } return false; }
@@ -52,20 +66,40 @@
   // ================= 島に差しこむ =================
   var H = null, THREE = null, CFG = null, built = false, NIGHT = 0, ROOT = null, TRI = 0, NB = 0;
   var OBS = [], OBH = {}, EVS = [], TICKS = [], PTS = [], GLOWM = [], U = null, MILK = [], rr = mulberry(1224);
-  var S = { ok: false, kazari: 'なし', events: [] };
-  if (window.fetch) getJ('kazari/shima_xmas.json').then(function (j) { CFG = j; K.zones = j['前からある電球を消す所'] || []; tryBuild(); }).catch(function (e) { console.error('島じゅうのクリスマスの設計図', e); });
+  var S = { ok: false, kazari: 'なし', events: [] }, CFGS = {};
+  // 季節ごとの設計図(kazari.json の「島じゅうの設計図」)。「いっしょに読む」= ほかの季節と 共通の設計図(冬の灯り)
+  function loadCfg(name) {
+    if (CFGS[name]) return CFGS[name];
+    var f = ((KZ && KZ['島じゅうの設計図']) || { xmas: 'shima_xmas.json' })[name]; if (!f) return Promise.resolve(null);
+    return CFGS[name] = getJ('kazari/' + f).then(function (j) {
+      return Promise.all((j['いっしょに読む'] || []).map(function (u) { return getJ('kazari/' + u); })).then(function (L2) {
+        L2.forEach(function (q) { j['イベント'] = (j['イベント'] || []).concat(q['イベント'] || []); if (!j['天の川'] && q['天の川']) j['天の川'] = q['天の川']; });
+        return j;
+      });
+    }).catch(function (e) { console.error('島じゅうの飾りの設計図', name, e); CFGS[name] = null; return null; });
+  }
+  if (window.fetch) K.when(function (name) {
+    loadCfg(name).then(function (j) { CFG = j; K.zones = (j && j['前からある電球を消す所']) || []; tryBuild(); });
+    if (name === 'nenmatsu') loadCfg('oshougatsu');      // 0時に すぐ 変われるように 先に 読んでおく
+  });
   function tryBuild() {
     if (!H || !CFG || built) return;
-    K.when(function (name) {
-      if (built) return;
-      S.kazari = name;
-      if (name !== 'xmas') return;           // クリスマスの季節でなければ 何も作らない
-      built = true;
-      var t0 = performance.now();
-      try { buildAll(); S.ok = true; } catch (e) { console.error('島じゅうのクリスマス', e); }
-      S.ms = Math.round(performance.now() - t0);
-      night(NIGHT);
-      console.log('島じゅうのクリスマス', JSON.stringify({ 電球: NB, 三角形: Math.round(TRI), 場所: EVS.length, ms: S.ms }));
+    built = true; var name = current(), t0 = performance.now();
+    S.kazari = name;
+    try { buildAll(); S.ok = true; } catch (e) { console.error('島じゅうの飾り', e); }
+    S.ms = Math.round(performance.now() - t0);
+    night(NIGHT);
+    console.log('島じゅうの飾り', JSON.stringify({ 季節: name, 電球: NB, 三角形: Math.round(TRI), 場所: EVS.length, ms: S.ms }));
+  }
+  function clearAll() {      // 今の飾りを 全部 片づける
+    if (ROOT) { H.scene.remove(ROOT); ROOT.traverse(function (o) { if (o.geometry) o.geometry.dispose(); if (o.material && o.material.dispose) { if (o.material.userData.canvasMap && o.material.map) o.material.map.dispose(); o.material.dispose(); } }); }
+    ROOT = null; GEO = {}; OBS = []; OBH = {}; EVS = []; TICKS = []; PTS = []; GLOWM = []; MILK = []; U = null; TRI = 0; NB = 0; rr = mulberry(1224); built = false; S.ok = false; S.kazari = 'なし'; inside = '';
+  }
+  function rebuild(name, kawatta) {      // 日づけが 変わった
+    if (!H) return;
+    loadCfg(name).then(function (j) {
+      clearAll(); CFG = j; K.zones = (j && j['前からある電球を消す所']) || K.zones; tryBuild();
+      if (kawatta && j && j['切りかわりの言葉'] && H.hint) setTimeout(function () { H.hint(j['切りかわりの言葉']); }, 1200);
     });
   }
 
@@ -276,18 +310,18 @@
       for (k = 2; k <= 58; k += 2) { var p0 = arc2[k], len = 0.6 + rr() * 1.4 * Math.sin(k / 60 * Math.PI), nb = Math.max(3, Math.round(len / 0.22)), ph = rr(); for (var b = 0; b < nb; b++) { cur.p.push(p0[0], p0[2] - 0.2 - b / (nb - 1) * len, -p0[1]); cur.c.push(DC[0], DC[1], DC[2]); cur.i.push(0.11, ph, 2, b / (nb - 1)); cur.e.push(0.22, EVD + Math.min(6, Math.hypot(p0[0] - EVC[0], p0[1] - EVC[1]) / 28)); } }
     }
     if (g(it, '星', false)) { var tp = at(0.5); var ss = g(it, '星の大きさ', 1.1); B.s.add(geo('star'), M(tp[0], tp[1], tp[2] + ss * 0.9, a, ss * 2), C0.gold); starOutline(tp[0], tp[1], tp[2] + ss * 0.9, ss, a, [1, 0.93, 0.62], 3, 0.15); }
-    if (it['文字']) textBulbs(it['文字'], x, y, z + g(it, '文字の高さ', Hh * 0.62), g(it, '文字の向き', g(it, '向き', 0) + 180) * D2R, g(it, '文字の大きさ', 1.3), col(g(it, '文字の色', '#fff0c8')), Wd * 0.8);
+    if (it['文字']) textBulbs(it['文字'], x, y, z + g(it, '文字の高さ', Hh * 0.62), g(it, '文字の向き', g(it, '向き', 0) + 180) * D2R, g(it, '文字の大きさ', 1.3), col(g(it, '文字の色', '#fff0c8')), Wd * 0.8, it['文字の細かさ']);
   }
 
   // ---------- 光の文字(キャンバスに書いた字を 電球にする) ----------
-  function textBulbs(txt, x, y, zb, a, hgt, c, maxW) {
+  function textBulbs(txt, x, y, zb, a, hgt, c, maxW, fine) {      // fine = 電球の細かさ(小さいほど 細かい。漢字は 3 くらい)
     var W0 = 1024, H0 = 128, cv = document.createElement('canvas'); cv.width = W0; cv.height = H0;
     var cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.textBaseline = 'middle'; cx.textAlign = 'center';
-    cx.font = 'bold 92px Georgia, "Times New Roman", serif';
+    cx.font = /[^\x00-\xff]/.test(txt) ? '700 92px "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", "Noto Sans JP", serif' : 'bold 92px Georgia, "Times New Roman", serif';
     var tw = cx.measureText(txt).width, sc = hgt / 92;
     if (maxW && tw * sc > maxW) sc = maxW / tw;
     cx.fillText(txt, W0 / 2, H0 / 2);
-    var im = cx.getImageData(0, 0, W0, H0).data, st = 5;
+    var im = cx.getImageData(0, 0, W0, H0).data, st = fine || 5;
     for (var py = 0; py < H0; py += st) for (var px = 0; px < W0; px += st) {
       if (im[(py * W0 + px) * 4 + 3] < 150) continue;
       var u = (px - W0 / 2) * sc, hh = (H0 / 2 - py) * sc, q = L(x, y, a, -u, 0);
@@ -301,7 +335,7 @@
       [-1, 1].forEach(function (sd) { var q = L(x, y, a, sd * Wd / 2, 0); beam(B.s, [q[0], q[1], z], [q[0], q[1], z + zb + hgt * 1.3], 0.18, pcol); block({ x: q[0], y: q[1], r: 0.35, z: z }); });
       var q1 = L(x, y, a, -Wd / 2, 0), q2 = L(x, y, a, Wd / 2, 0); beam(B.s, [q1[0], q1[1], z + zb + hgt * 1.3], [q2[0], q2[1], z + zb + hgt * 1.3], 0.12, pcol);
     }
-    textBulbs(it['文字'], x, y, z + zb + hgt * 0.5, a, hgt, col(g(it, '色', '#fff0c8')), Wd * 0.92);
+    textBulbs(it['文字'], x, y, z + zb + hgt * 0.5, a, hgt, col(g(it, '色', '#fff0c8')), Wd * 0.92, it['文字の細かさ']);
   }
 
   // ---------- 光のトンネル ----------
@@ -432,7 +466,8 @@
       var fx = x + best[0] * best[2], fy = y + best[1] * best[2]; if (cl - best[2] > mx) return;
       var tx = -best[1], ty = best[0], Lf = best[3], z0 = hz(x, y), fa = Math.atan2(best[0], best[1]);
       var nw = Math.max(1, Math.floor(Lf / 7));
-      for (var k = 0; k < nw; k++) { var o = (k + 0.5) / nw * Lf - Lf / 2; wreath(B, fx + tx * o + best[0] * 0.12, fy + ty * o + best[1] * 0.12, z0 + 3.1, fa, 0.42); }
+      var kb = g(it, '壁', 'リース');      // 壁の飾り: リース / しめ飾り / なし
+      for (var k = 0; k < nw && kb !== 'なし'; k++) { var o = (k + 0.5) / nw * Lf - Lf / 2, wx = fx + tx * o + best[0] * 0.12, wy = fy + ty * o + best[1] * 0.12; if (kb === 'リース') wreath(B, wx, wy, z0 + 3.1, fa, 0.42); else if (KINDS[kb]) KINDS[kb]({ '位置': [wx, wy], '地面': z0, '向き': fa / D2R, '高さ': 3.2, '大きさ': 0.75 }, B); }
       var nb = Math.max(2, Math.round(Lf / 2.6)), z1 = z0 + H1 + 0.32, prev = null, kk = n++;
       for (k = 0; k <= nb; k++) { var o2 = k / nb * (Lf - 0.4) - (Lf - 0.4) / 2, p = [fx + tx * o2 + best[0] * 0.3, fy + ty * o2 + best[1] * 0.3, z1]; if (prev) strand(catPts(prev, p, 0.35, 6), 0.3, null, 0.1, 0, function (dd, m) { return GC[(m + kk) % GC.length]; }); prev = p; }
     });
@@ -808,7 +843,7 @@
         '}'].join('\n')
     });
   }
-  var PMAT = null;
+  var PMAT = null, WA = null;
   function makePoints(b) {
     var gg = new THREE.BufferGeometry();
     gg.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3));
@@ -827,7 +862,10 @@
     KINDS = { 'ツリー': bTree, '小屋': bHut, 'アーチ': bArch, 'トンネル': bTunnel, 'カーテン': bCurtain, 'ひも': bString, '放射のひも': bRadial, 'ひもの道': bStringPath, '天井': bCanopy,
       'つり飾り': bHang, 'リース': bWreath, '建物の飾り': bBuildings, '家のふち': bRoofline,'メリーゴーラウンド': bCarousel, 'トナカイ': bDeer, '雪だるま': bSnowman, 'プレゼント': bGifts,
       'ランタン': bLantern, '浮かぶランタン': bFloat, '行灯': bAndon, 'じゅうたん': bCarpet, '星ちらし': bScatter,'光の彫刻': bSculpt, 'たき火': bFire, '光の文字': bText, '並べる': bRepeat };
-    ROOT = new THREE.Group(); ROOT.name = 'shima-xmas'; H.scene.add(ROOT);
+    WA = window.OBRA_KAZARI_WA ? window.OBRA_KAZARI_WA({ THREE: THREE, H: H, g: g, lerp: lerp, clamp: clamp, L: L, ang: ang, hz: hz, gz: gz, M: M, ML: ML, wP: wP, geo: geo, beam: beam, bulb: bulb, strand: strand, catPts: catPts, cycle: cycle, block: block,
+      col: col, cols: cols, mulc: mulc, C0: C0, rr: function () { return rr(); }, tick: function (f) { TICKS.push(f); }, glow: function (m, k, always) { m.userData.always = always || 0; H.glow(m, k); GLOWM.push(m); return m; }, tri: function (n) { TRI += n; } }) : null;
+    if (WA) for (var wk in WA.kinds) KINDS[wk] = WA.kinds[wk];
+    ROOT = new THREE.Group(); ROOT.name = 'shima-kazari'; H.scene.add(ROOT);
     PMAT = makeMat();
     var matS = new THREE.MeshLambertMaterial({ vertexColors: true });
     function glowMat(k, always) {
@@ -839,13 +877,14 @@
     var matG = glowMat(0.8), matD = glowMat(0.22), matL = new THREE.LineBasicMaterial({ vertexColors: true, fog: true });
     var big = g(CFG['電球'], '遅れ', 1.6);
     (CFG['イベント'] || []).forEach(function (ev, ei) {
-      if (ev['使う'] === false) return;
+      if (ev['使う'] === false || !inDays(ev['から'], ev['まで'])) return;
       var EG = new THREE.Group(); EG.name = ev['名前']; ROOT.add(EG);
-      var B = { s: new Bd(), g: new Bd(), d: new Bd(), l: new Ln(), matS: matS, matD: matD };
+      var B = { s: new Bd(), g: new Bd(), d: new Bd(), l: new Ln(), matS: matS, matD: matD, bd: {} };
       cur = new BL(); EVC = ev['中心'] || [0, 0]; EVD = rr() * big;
       var tri0 = TRI, nb0 = NB;
-      (ev['飾り'] || []).forEach(function (it) { var f = KINDS[it['種類']]; if (!f) { console.warn('知らない飾り', it['種類']); return; } try { f(it, B, EG); } catch (e) { console.error('飾り', ev['名前'], it['種類'], e); } });
+      (ev['飾り'] || []).forEach(function (it) { var kf = typeof it['から'] === 'string' ? it['から'] : it['この日から'], kt = typeof it['まで'] === 'string' ? it['まで'] : it['この日まで']; if ((kf || kt) && !inDays(kf, kt)) return; var f = KINDS[it['種類']]; if (!f) { console.warn('知らない飾り', it['種類']); return; } try { f(it, B, EG); } catch (e) { console.error('飾り', ev['名前'], it['種類'], e); } });
       B.s.mesh(matS, EG); B.g.mesh(matG, EG); B.d.mesh(matD, EG);
+      if (WA) WA.flush(B, EG);
       if (B.l.p.length) { var lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(B.l.p, 3)); lg.setAttribute('color', new THREE.Float32BufferAttribute(B.l.c, 3)); EG.add(new THREE.LineSegments(lg, matL)); }
       if (cur.p.length) EG.add(makePoints(cur));
       EVS.push({ name: ev['名前'], hint: ev['ヒント'], c: ev['中心'], r: g(ev, '半径', 40), tri: Math.round(TRI - tri0), bulbs: NB - nb0 });
@@ -865,6 +904,7 @@
   }
   function nearPath(P, x, y, r) { for (var i = 1; i < P.length; i++) { var a = P[i - 1], b = P[i], vx = b[0] - a[0], vy = b[1] - a[1], t = clamp(((x - a[0]) * vx + (y - a[1]) * vy) / (vx * vx + vy * vy), 0, 1); if (Math.hypot(x - a[0] - vx * t, y - a[1] - vy * t) < r) return true; } return false; }
   function tick(dt) {
+    K.check(dt || 0.016);
     if (!built || !U) return;
     var now = performance.now() / 1000; dt = lastNow ? Math.min(1.0, Math.max(0, now - lastNow)) : (dt || 0.016); lastNow = now;
     if (manual) { U.uTime.value = manual.t; U.uOnT.value = manual.on; } else { U.uTime.value += dt; if (U.uOn.value > 0) U.uOnT.value += dt; }
@@ -889,7 +929,7 @@
   var P = { name: 'shima_xmas' };
   P.build = function (h) { H = h; THREE = h.THREE; tryBuild(); };
   P.night = function (n) { night(n); };
-  P.tick = function (dt) { try { tick(dt); } catch (e) { console.error('島じゅうのクリスマス tick', e); built = false; } };
+  P.tick = function (dt) { try { tick(dt); } catch (e) { console.error('島じゅうの飾り tick', e); built = false; } };
   P.walk = function (x, y, gg) { return OBS.length ? walk(x, y, gg) : null; };
   P.obsNear = function (x, y, r) { return OBS.filter(function (o) { return Math.hypot(o.x - x, o.y - y) < (r || 6); }).map(function (o) { return [+o.x.toFixed(2), +o.y.toFixed(2), o.r || [o.hw, o.hd], o.k || '']; }); };   // 確かめ用
   window.OBRA_PLUGINS = window.OBRA_PLUGINS || [];

@@ -11,7 +11,9 @@
 (function () {
   'use strict';
   window.OBRA_KAZARI = window.OBRA_KAZARI || {};
-  window.OBRA_KAZARI.xmas = { name: 'クリスマス', build: function (T) {
+  // 2026-12-26 年末(nenmatsu.json)・お正月(oshougatsu.json)も 同じ部品で、設計図の数字と色だけで 変える:
+  //   てっぺんの星 "形":"玉"(光の玉)・プレゼント 数 0・"リース":"なし"・"しめ縄"(幹に巻く)・"点灯の言葉"・"床の光"
+  var KZX = window.OBRA_KAZARI.xmas = { name: 'クリスマス', build: function (T) {
     var THREE = T.THREE, H = T.H, scene = T.group, D = T.cfg, TAU = Math.PI * 2;
     var g = T.g, clamp = T.clamp, lerp = T.lerp, col = T.col, V = T.V, canvas = T.canvas, tex = T.tex, radTex = T.radTex, Bld = T.Bld, M = T.M, starGeo = T.starGeo, bowGeo = T.bowGeo, giftTex = T.giftTex;
     var rnd = T.mulberry(4242), dum = new THREE.Object3D(); dum.rotation.order = 'YZX';
@@ -51,10 +53,12 @@
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uN;')
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{ vec3 vn = normalize(normal); float fr = pow(1.0 - abs(vn.z), 2.6); totalEmissiveRadiance += diffuseColor.rgb * uN * 0.22 + vec3(1.0, 0.8, 0.5) * fr * 0.55 * uN; }');
     };
-    var balls = new THREE.InstancedMesh(ballGeo, ballMat, ballList.length), caps = new THREE.InstancedMesh(capGeo, new THREE.MeshPhongMaterial({ color: 0xd9b25a, shininess: 90, specular: 0xfff0c0 }), ballList.length);
+    var CHO = g(OR, '形', '玉') === 'ちょうちん';      // 年末・お正月: 玉のかわりに 紅白の ちょうちん
+    if (CHO) { ballGeo = new THREE.LatheGeometry([[0.5, -1.1], [0.86, -0.75], [1, 0], [0.86, 0.75], [0.5, 1.1]].map(function (q) { return new THREE.Vector2(q[0], q[1]); }), 10); ballMat = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0, side: THREE.DoubleSide }); ballMat.onBeforeCompile = function (sh) { sh.fragmentShader = sh.fragmentShader.replace('vec3 totalEmissiveRadiance = emissive;', 'vec3 totalEmissiveRadiance = emissive * vColor.rgb;'); }; H.glow(ballMat, 0.55); ballMat.emissiveIntensity = 0; }
+    var balls = new THREE.InstancedMesh(ballGeo, ballMat, ballList.length), caps = new THREE.InstancedMesh(capGeo, new THREE.MeshPhongMaterial({ color: CHO ? 0x2a211e : 0xd9b25a, shininess: CHO ? 5 : 90, specular: CHO ? 0x000000 : 0xfff0c0 }), ballList.length);
     ballList.forEach(function (bl, i) {
       dum.rotation.set(0, 0, 0); dum.position.copy(bl.p); dum.scale.setScalar(bl.r); dum.updateMatrix(); balls.setMatrixAt(i, dum.matrix); balls.setColorAt(i, bl.c);
-      dum.position.set(bl.p.x, bl.p.y + bl.r * 0.98, bl.p.z); dum.scale.setScalar(bl.r * 0.9); dum.updateMatrix(); caps.setMatrixAt(i, dum.matrix);
+      dum.position.set(bl.p.x, bl.p.y + bl.r * (CHO ? 1.15 : 0.98), bl.p.z); dum.scale.setScalar(bl.r * (CHO ? 2.1 : 0.9)); dum.updateMatrix(); caps.setMatrixAt(i, dum.matrix);
     });
     balls.castShadow = true; balls.computeBoundingSphere(); caps.computeBoundingSphere(); scene.add(balls); scene.add(caps);
     TRI += ballList.length * (80 + 24); S.balls = ballList.length;
@@ -106,7 +110,7 @@
     var LEAFMAP = {}; ANCH.forEach(function (q) { var p = P3(q.az, q.r, q.h); LEAFMAP[Math.floor(p.x / 3) + ',' + Math.floor(p.y / 3) + ',' + Math.floor(p.z / 3)] = 1; });
     function nearLeaf(p) { var x = Math.floor(p.x / 3), y = Math.floor(p.y / 3), z = Math.floor(p.z / 3), i, j, k; for (i = -1; i <= 1; i++) for (j = -1; j <= 1; j++) for (k = -1; k <= 1; k++) if (LEAFMAP[(x + i) + ',' + (y + j) + ',' + (z + k)]) return true; return false; }
     var BD = new Bld(), beadLights = [];
-    for (var bhh = HB + 3.5, tier = 0; bhh < HT - 8; bhh += BSP, tier++) {
+    for (var bhh = HB + 3.5, tier = 0; bhh < HT - 8 && !GB['なし']; bhh += BSP, tier++) {
       var rr0 = crownR(bhh), ns = Math.max(4, Math.round(TAU * rr0 / 10.5)), off = tier * 0.7;
       for (var si = 0; si < ns; si++) {
         var A0 = off + si / ns * TAU, A1 = off + (si + 1) / ns * TAU, sag = Math.min(2.6, 0.24 * TAU * rr0 / ns), pts = [];
@@ -116,25 +120,26 @@
       }
     }
     var beadMat = new THREE.MeshPhongMaterial({ vertexColors: true, color: col(g(GB, '色', '#e9c46a')), shininess: 90, specular: 0xffd890, emissive: new THREE.Color('#ffb040'), emissiveIntensity: 0 });
-    H.glow(beadMat, 0.5); BD.mesh(beadMat, false);
+    H.glow(beadMat, 0.5); if (BD.p.length) BD.mesh(beadMat, false);
 
     // ---------- てっぺんの星 ----------
     var TS = D['てっぺんの星'] || {}, SR = g(TS, '大きさ', 6.8), starCol = col(g(TS, '色', '#ffcf5c'));
     var starG = new THREE.Group(); var tc_ = T.cxy(HT); starG.position.copy(V(tc_[0], tc_[1], Z0 + HT + SR * 0.82)); scene.add(starG);
     var starMat = new THREE.MeshPhongMaterial({ color: starCol, shininess: 140, specular: 0xffffff, emissive: new THREE.Color('#ffc04a'), emissiveIntensity: 0.15, flatShading: true });
     H.glow(starMat, 1.6); starMat.userData.always = 0.15;
-    var star = new THREE.Mesh(starGeo(SR, SR * 0.43, SR * 0.3), starMat); starG.add(star);
+    var TAMA = g(TS, '形', '星') === '玉', star = new THREE.Mesh(TAMA ? new THREE.IcosahedronGeometry(SR * 0.62, 2) : starGeo(SR, SR * 0.43, SR * 0.3), starMat); starG.add(star);
     var star2 = new THREE.Mesh(starGeo(SR * 0.62, SR * 0.3, SR * 0.36, 5), new THREE.MeshPhongMaterial({ color: 0xfff6dc, shininess: 160, specular: 0xffffff, emissive: new THREE.Color('#fff0c8'), emissiveIntensity: 0.2, flatShading: true }));
-    H.glow(star2.material, 2.2); star2.material.userData.always = 0.2; star2.rotation.z = Math.PI / 5; star2.position.z = 0.01; starG.add(star2);
+    H.glow(star2.material, 2.2); star2.material.userData.always = 0.2; star2.rotation.z = Math.PI / 5; star2.position.z = 0.01; if (!TAMA) starG.add(star2);
     // 光の筋(8本の細い金の とげ)
     var spikeG = new THREE.ConeGeometry(0.22, SR * 1.0, 4);
-    for (var spi = 0; spi < 10; spi++) { var sm = new THREE.Mesh(spikeG, starMat), sa2 = spi / 10 * TAU + Math.PI / 10; sm.position.set(Math.cos(sa2 + Math.PI / 2) * SR * 0.95, Math.sin(sa2 + Math.PI / 2) * SR * 0.95, 0); sm.rotation.z = sa2; sm.scale.setScalar(spi % 2 ? 0.55 : 0.85); star.add(sm); }
+    for (var spi = 0; spi < (TAMA ? 0 : 10); spi++) { var sm = new THREE.Mesh(spikeG, starMat), sa2 = spi / 10 * TAU + Math.PI / 10; sm.position.set(Math.cos(sa2 + Math.PI / 2) * SR * 0.95, Math.sin(sa2 + Math.PI / 2) * SR * 0.95, 0); sm.rotation.z = sa2; sm.scale.setScalar(spi % 2 ? 0.55 : 0.85); star.add(sm); }
     var haloM = new THREE.SpriteMaterial({ map: radTex([[0, 'rgba(255,240,200,1)'], [0.2, 'rgba(255,210,120,0.55)'], [0.55, 'rgba(255,170,60,0.12)'], [1, 'rgba(255,150,40,0)']]), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 });
     var halo = new THREE.Sprite(haloM); halo.scale.set(SR * 7, SR * 7, 1); halo.renderOrder = 6; starG.add(halo);
     var rc = canvas(256, 256), rx = rc.getContext('2d'); rx.translate(128, 128);
     for (var ray = 0; ray < 16; ray++) { rx.rotate(TAU / 16); var gr2 = rx.createLinearGradient(0, 0, 0, -128); gr2.addColorStop(0, 'rgba(255,240,210,0.9)'); gr2.addColorStop(1, 'rgba(255,200,120,0)'); rx.fillStyle = gr2; rx.beginPath(); var wr = ray % 2 ? 2 : 5; rx.moveTo(-wr, 0); rx.lineTo(0, -128 * (ray % 2 ? 0.7 : 1)); rx.lineTo(wr, 0); rx.fill(); }
     var rayM = new THREE.SpriteMaterial({ map: tex(rc, false), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 }), raySp = new THREE.Sprite(rayM); raySp.scale.set(SR * 9, SR * 9, 1); raySp.renderOrder = 6; starG.add(raySp);
     TRI += 200;
+    if (g(TS, '形', '星') === 'なし') starG.visible = false;       // てっぺんは 木のまま
     S.starPos = starG.position.clone();
 
     // ---------- プレゼントの山 ----------
@@ -161,7 +166,7 @@
       }
       GIFTS.push({ x: gx, y: gy, hw: w / 2 + 0.25, hd: dd / 2 + 0.25, rot: rot });
     }
-    ribbonB.mesh(new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 60, specular: 0x665544 }), true);
+    if (ribbonB.p.length) ribbonB.mesh(new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 60, specular: 0x665544 }), true);
     S.gifts = GIFTS;
     // 夜: ツリーの光が 床に落ちる
     var poolM = new THREE.MeshBasicMaterial({ map: radTex([[0, 'rgba(255,190,110,0.9)'], [0.35, 'rgba(255,170,90,0.45)'], [1, 'rgba(255,150,60,0)']]), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0 });
@@ -197,7 +202,7 @@
     // ④ ビーズの弧にも小さな金の光
     beadLights.forEach(function (bp2, i) { if (i % 2 === 0) bulb(bp2, col('#ffcf7a'), 0.13, 4, 0); });
     // ⑤ 星のふちの光
-    for (var se = 0; se < 10; se++) { var ea = Math.PI / 2 + se * Math.PI / 5, eb = Math.PI / 2 + (se + 1) * Math.PI / 5, er = se % 2 ? SR * 0.43 : SR, er2 = se % 2 ? SR : SR * 0.43; for (var st2 = 0; st2 < 1; st2 += 0.08) { var ex = lerp(Math.cos(ea) * er, Math.cos(eb) * er2, st2), ey = lerp(Math.sin(ea) * er, Math.sin(eb) * er2, st2); bulb(new THREE.Vector3(starG.position.x + ex, starG.position.y + ey, starG.position.z + SR * 0.05), new THREE.Color(1, 0.97, 0.9), 0.3, 3, 0); } }
+    for (var se = 0; se < (TAMA || g(TS, '形', '星') === 'なし' ? 0 : 10); se++) { var ea = Math.PI / 2 + se * Math.PI / 5, eb = Math.PI / 2 + (se + 1) * Math.PI / 5, er = se % 2 ? SR * 0.43 : SR, er2 = se % 2 ? SR : SR * 0.43; for (var st2 = 0; st2 < 1; st2 += 0.08) { var ex = lerp(Math.cos(ea) * er, Math.cos(eb) * er2, st2), ey = lerp(Math.sin(ea) * er, Math.sin(eb) * er2, st2); bulb(new THREE.Vector3(starG.position.x + ex, starG.position.y + ey, starG.position.z + SR * 0.05), new THREE.Color(1, 0.97, 0.9), 0.3, 3, 0); } }
     // ⑥ 植えこみのふち・広場の灯りのまわり
     for (var pr2 = 0; pr2 < 260; pr2++) { var pa2 = pr2 / 260 * TAU; bulb(P3(pa2, PR - 0.2, 0).setY(FZ + PH + 0.35 + 0.15 * Math.sin(pr2 * 0.9)), WH[pr2 % WH.length], 0.14, 0, 0); }
     // ⑦ 参道の 光のアーチ
@@ -282,7 +287,7 @@
       if (on > 0 && was < 0.3) {
         onT = 0; U.uOnH.value = -10;
         var p = H.getPos ? H.getPos() : null;
-        if (p && H.hint && Math.hypot(p.x - CX, p.y - CY) < 700) H.hint('🎄 世界一のクリスマスツリー 点灯');
+        if (p && H.hint && Math.hypot(p.x - CX, p.y - CY) < 700) H.hint(g(D, '点灯の言葉', '🎄 世界一のクリスマスツリー 点灯'));
       } else if (on === 0) { onT = -1; haloM.opacity = rayM.opacity = poolM.opacity = glowSp.material.opacity = 0; }
     }
     function tick(dt) {
@@ -313,12 +318,24 @@
     }
     // 灯りの柱のリース(緑の輪 + 赤いリボン)
     var WR = new Bld();
-    (T.posts || []).forEach(function (q) { var la2 = q[3]; WR.add(new THREE.TorusGeometry(0.55, 0.16, 6, 14), M(V(q[0] - Math.cos(la2) * 0.3, q[1] - Math.sin(la2) * 0.3, FZ + 3.6), 0, la2 + Math.PI / 2, 0), col('#1f4d2c')); WR.add(new THREE.BoxGeometry(0.34, 0.3, 0.12), M(V(q[0] - Math.cos(la2) * 0.42, q[1] - Math.sin(la2) * 0.42, FZ + 4.15), 0, la2 + Math.PI / 2, 0), col('#b0102a')); });
+    if (g(D, 'リース', '') !== 'なし') (T.posts || []).forEach(function (q) { var la2 = q[3]; WR.add(new THREE.TorusGeometry(0.55, 0.16, 6, 14), M(V(q[0] - Math.cos(la2) * 0.3, q[1] - Math.sin(la2) * 0.3, FZ + 3.6), 0, la2 + Math.PI / 2, 0), col('#1f4d2c')); WR.add(new THREE.BoxGeometry(0.34, 0.3, 0.12), M(V(q[0] - Math.cos(la2) * 0.42, q[1] - Math.sin(la2) * 0.42, FZ + 4.15), 0, la2 + Math.PI / 2, 0), col('#b0102a')); });
     if (WR.p.length) WR.mesh(new THREE.MeshLambertMaterial({ vertexColors: true }), true);
+    // お正月: 幹に巻く 大きな しめ縄(ねじった わら)と 白い紙垂(しで)
+    var SN = D['しめ縄'];
+    if (SN) {
+      var RW = new Bld(), SHZ = g(SN, '高さ', 7), SRR = g(SN, '太さ', 0.7), STR = [col('#d9bd7a'), col('#c6a55e')], NSG = 72, sa, k3;
+      var ropeAt = function (a, off) { var th = a * 9 + off; return P3(a, T.trunkR(a, SHZ) + SRR * 0.9 + Math.cos(th) * SRR * 0.45, SHZ + Math.sin(th) * SRR * 0.45); };
+      for (k3 = 0; k3 < 2; k3++) for (sa = 0; sa < NSG; sa++) tubeAdd([ropeAt(sa / NSG * TAU, k3 * Math.PI), ropeAt((sa + 1.15) / NSG * TAU, k3 * Math.PI)], SRR * 0.62, RW, STR[k3]);
+      var WP = col('#fbfaf4'), SNN = g(SN, '紙垂の数', 10);
+      for (sa = 0; sa < SNN; sa++) for (k3 = 0; k3 < 4; k3++) { var pa = sa / SNN * TAU + (k3 % 2 ? 0.045 : 0), pp3 = P3(pa, T.trunkR(pa, SHZ) + SRR * 1.9, SHZ - SRR - 0.35 - k3 * 0.62); RW.add(new THREE.BoxGeometry(0.62, 0.66, 0.05), M(pp3, 0, pa + Math.PI / 2, 0), WP); }
+      RW.mesh(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), true);
+    }
     function walkFn(x, y) { for (var i = 0; i < GIFTS.length; i++) if (T.inRect(x, y, GIFTS[i])) return false; return null; }
     S.tri = TRI;
     return { night: night, tick: tick, walk: walkFn, U: U, pts: pts,
       dbg: function (tt, ot, mode) { manual = tt === null ? null : { t: tt, on: ot }; if (mode !== undefined) { ORDER = [mode]; } },
       info: function () { return { tri: Math.round(TRI), balls: S.balls, bulbs: S.bulbs, icicles: S.icicles, arches: S.arches }; } };
   } };
+  window.OBRA_KAZARI.nenmatsu = { name: '年末', build: KZX.build };
+  window.OBRA_KAZARI.oshougatsu = { name: 'お正月', build: KZX.build };
 })();

@@ -766,7 +766,7 @@
     // 案内板「見晴らしの岬」
     (function () {
       var c = canvas(512, 160), x2 = c.getContext('2d'); x2.fillStyle = '#5b3e27'; x2.fillRect(0, 0, 512, 160); x2.strokeStyle = '#d9b25a'; x2.lineWidth = 6; x2.strokeRect(8, 8, 496, 144);
-      x2.fillStyle = '#f6ead2'; x2.textAlign = 'center'; x2.font = 'bold 54px serif'; x2.fillText('見晴らしの岬', 256, 76); x2.font = '28px serif'; x2.fillText('ツリー ・ タワー ・ 手のひらの山 ・ 夕日', 256, 124);
+      x2.fillStyle = '#f6ead2'; x2.textAlign = 'center'; x2.font = 'bold 54px serif'; x2.fillText('見晴らしの岬', 256, 76); x2.font = '28px serif'; x2.fillText('大きな木 ・ タワー ・ 手のひらの山 ・ 夕日', 256, 124);
       var sa = gapA + 0.5, sx = VX + Math.cos(sa) * (VR - 1.2), sy = VY + Math.sin(sa) * (VR - 1.2);
       RB2.add(new THREE.BoxGeometry(0.14, 2.2, 0.14), M(V(sx, sy, HV + 1.1)), col('#3d2a1c'));
       var bd = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.7), new THREE.MeshLambertMaterial({ map: tex(c, true), side: THREE.DoubleSide })); bd.position.copy(V(sx, sy, HV + 2.0)); bd.rotation.y = Math.PI / 2 + gapA; bd.material.side = THREE.FrontSide; scene.add(bd);   // 橋から来た人のほうを向く
@@ -784,6 +784,7 @@
     S.treeTri = Math.round(TRI);      // 木と広場と岬だけ(飾りなし)の三角形
     var want = 'auto'; try { var qm = /[?&]kazari=([^&]+)/.exec(location.search); if (qm) want = decodeURIComponent(qm[1]); } catch (e) {}
     setKazari(want === 'auto' ? pickKazari() : want);
+    if (want === 'auto' && window.OBRA_KOYOMI && OBRA_KOYOMI.on) OBRA_KOYOMI.on(function () { setKazari(pickKazari()); });   // 島に居るまま 日づけが変わったら 飾りも変わる(大晦日 → 元日)
     S.tri = TRI;
     console.log('ツリー', JSON.stringify({ 高さ: Math.round(HT * 10) / 10, 植えてからの年: Math.round(nen * 100) / 100, 幹の太さ: Math.round(RT * 100) / 100, 枝の段: S.tiers, 枝: LIMB.length, 葉の雲: S.clouds, 葉: NL, 三角形: Math.round(TRI), 床: FZ, 地面: S.hRange, 飾り: S.kazari }));
   }
@@ -880,7 +881,7 @@
       }
       if (p && p.view === 'walk') {
         var where = Math.hypot(p.x - S.CX, p.y - S.CY) < S.RP + 2 ? 'tree' : (Math.hypot(p.x - S.MV.x, p.y - S.MV.y) < S.MV.r + 2 ? 'view' : '');
-        if (where && where !== inside && H.hint) H.hint(where === 'tree' ? '🌲 まつりの岬 ・ 大きな杉の木(高さ ' + Math.round(S.HT) + 'm ・ いまも育っています)' : '🌅 見晴らしの岬 ・ 山・タワー・ツリー・夕日');
+        if (where && where !== inside && H.hint) H.hint(where === 'tree' ? '🌲 まつりの岬 ・ 大きな杉の木(高さ ' + Math.round(S.HT) + 'm ・ いまも育っています)' : '🌅 見晴らしの岬 ・ 山・タワー・大きな木・夕日');
         inside = where;
       }
       if (KOBJ && KOBJ.tick) { try { KOBJ.tick(dt, tt); } catch (e) { console.error('飾り tick', e); KOBJ.tick = null; } }
