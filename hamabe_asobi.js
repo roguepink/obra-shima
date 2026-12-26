@@ -6,9 +6,10 @@
      2. たき火で マシュマロ: たき火(会場の2つ)と S'MORES の屋台の 火のテーブルに 近づくと ボタン。串を 手に持って 火に かざす。
         白 → きつね色 → こげ → 燃える。ちょうどいい所で「食べる」。焼け具合で ひとこと。くり返し 遊べる。串は 手に持つ(地面に 置かない)。
      3. 屋台めぐりのスタンプ: 6軒の 屋台の前に 立つと スタンプ。カードは 右上に 小さく。6つで 特等席のデッキ(会場の デッキの 西の はし)に 入れる。
-        スタンプは 端末に 覚える(localStorage)。日本の日付が かわると やり直し。
+        スタンプは 端末に 覚える(localStorage)。日本の日付が かわると やり直し。ただし 一度 6つ そろえたら 特等席は ずっと 入れる。
    ・数字は 設計図 sekkeizu/machi/hamabe.json の「あそび」。説明は docs/hamabe.md の 16。
    ・形(台・のぼり・筒・特等席の ソファ・ロープ)は hamabe.js の 同じ材料の形に 入れる(描く回数を ふやさない)。
+     特等席の 豪華な 形と「花火を見ますか?」・花火だけの画面は hamabe_tokutou.js(2026-12-26)。
      ふえるのは: 特等席の 門のロープ(入れない間だけ 1)・マシュマロ(焼いている間だけ 1)・願いの花火(上がっている間だけ 2)。
    ・撮影モード(?satsuei=1)・写真モードでは ボタン・カード・ふきだしを 出さない。?asobi=0 で 入らない。
    ・hamabe.js から 呼ばれる: signs(list) → build(api) → tick(dt) / night(n)。古い iPhone でも動くよう ES5 だけで書く。 */
@@ -99,7 +100,7 @@
   window.OBRA_hamabeKotoba = { fuseru: fuseru, MASK: MASK };
 
   // ================= 場所 =================
-  var POST = null, TUBE = null, FIRES = [], STALLS = [], VIP = null;
+  var POST = null, TUBE = null, FIRES = [], STALLS = [], VIP = null, TK = null;
   function prep() {
     var C = A.CFG, W = CF['願いの花火'], M = CF['マシュマロ'];
     POST = { x: W['台'][0], y: W['台'][1] }; POST.z = A.hT(POST.x, POST.y);
@@ -156,58 +157,19 @@
     // (のぼりと 筒を つなぐ 電球の ひもは やめた: 見上げた 花火の 前を 横切るため)
     A.addBlock(tx, ty, 0.45);
   }
-  // 特等席(会場のデッキの 西の はし): ソファ・ひくい机(飲み物は 机の上)・ストーブ・光の天井・赤いロープと 門
+  // 特等席(会場のデッキの 西の はし)。2026-12-26 ノブさん「すごく 豪華な 形に」→ 形と「花火を 見ますか?」の画面は hamabe_tokutou.js。ここは 場所と 門のロープ(入れない間だけ)
   function buildVip() {
-    var V = CF['特等席'], X = V['仕切りのx'], g0 = V['門のy'][0], g1 = V['門のy'][1], z = A.DECK_Z, G = A.G, WV = A.linB(G.vw), CV = A.linB(G.vc), GV = A.linB(G.vg), yN = null, yS = null, y, k;
+    var V = CF['特等席'], X = V['仕切りのx'], g0 = V['門のy'][0], g1 = V['門のy'][1], z = A.DECK_Z, yN = null, yS = null, y, k;
     for (y = -548; y > -572; y -= 0.05) { if (A.inDeck(X, y)) { if (yN === null) yN = y; yS = y; } }
     if (yN === null) return;
     VIP = { X: X, g0: g0, g1: g1, yN: yN, yS: yS, z: z, gx: X + 0.9, gy: (g0 + g1) / 2 };
-    // ロープの くい(真ちゅう色)と 赤いロープ(門のところは 別の形 = あくと 消える)
-    var posts = [yN - 0.18, (yN + g1) / 2, g1, g0, (g0 + yS) / 2, yS + 0.18];
-    posts.forEach(function (py) { WV.beam([X, py, z], [X, py, z + 0.04], 0.15, 0.15, 10, mulc3(BRASS, 0.7), true); WV.beam([X, py, z + 0.04], [X, py, z + 0.95], 0.028, 0.028, 6, BRASS, true); GV.sphere(X, py, z + 0.99, 0.055, 6, 4, [1.0, 0.82, 0.5]); A.addBlock(X, py, 0.17); });
-    for (k = 0; k + 1 < posts.length; k++) {
-      if (posts[k] === g1) continue;
-      var pts = A.catenary([X, posts[k], z + 0.86], [X, posts[k + 1], z + 0.86], 0.14, 6);
-      for (var q = 1; q < pts.length; q++) WV.beam(pts[q - 1], pts[q], 0.024, 0.024, 5, VELVET);
-      A.addSeg(X, posts[k], X, posts[k + 1], 0.1);
-    }
-    // 門のロープ(入れない間だけ 見える)
-    var GB = new A.Batch(), gp = A.catenary([X, g1, z + 0.86], [X, g0, z + 0.86], 0.12, 6), GL = A.linB(GB);
-    for (k = 1; k < gp.length; k++) GL.beam(gp[k - 1], gp[k], 0.026, 0.026, 6, VELVET);
-    GL.sphere(X, g1 - 0.06, z + 0.86, 0.035, 5, 4, BRASS); GL.sphere(X, g0 + 0.06, z + 0.86, 0.035, 5, 4, BRASS);
-    VIP.rope = GB.mesh(new THREE.MeshLambertMaterial({ vertexColors: true }), A.root, '特等席の 門のロープ');
-    // 札「特等席」(東から 来る人に 読める・門の 北の くいの となり)
-    var sx = X + 0.2, sy0 = g1 + 0.25, sy1 = g1 + 1.25;
-    [sy0 + 0.08, sy1 - 0.08].forEach(function (py) { WV.beam([sx, py, z], [sx, py, z + 1.28], 0.025, 0.025, 5, DARKW, true); });
-    WV.box(sx - 0.03, (sy0 + sy1) / 2, z + 0.98, 0.04, sy1 - sy0 + 0.08, 0.31, 0, DARKW);
-    A.addSign('vip', [sx + 0.001, sy0, z + 1.01], [sx + 0.001, sy1, z + 1.01], 0.25, [1, 0, 0]);
-    A.addSeg(sx, sy0, sx, sy1, 0.08);
-    // じゅうたん・ソファ2つ(南を向く = 花火の まんなか)・ひくい机・ストーブ
-    var RUG = [0.42, 0.12, 0.16], RUG2 = [0.82, 0.66, 0.42];
-    flatQ(CV, 14.95, 18.25, -560.0, -555.5, z + 0.012, RUG); flatQ(CV, 15.15, 18.05, -559.8, -555.7, z + 0.018, mulc3(RUG, 1.25)); flatQ(CV, 15.35, 17.85, -559.6, -555.9, z + 0.024, RUG);
-    for (k = 0; k < 2; k++) { flatQ(CV, 15.0 + k * 3.18, 15.07 + k * 3.18, -559.95, -555.55, z + 0.03, RUG2); }
-    [[15.75, -555.95], [17.65, -556.25]].forEach(function (s, i) { sofa(WV, CV, s[0], s[1], z, i); A.addRect(s[0], s[1], 0.8, 0.42, 0, 0.04); });
-    var tx = 16.65, ty = -557.75;
-    WV.beam([tx, ty, z], [tx, ty, z + 0.04], 0.32, 0.32, 14, DARKW, true); WV.beam([tx, ty, z + 0.04], [tx, ty, z + 0.42], 0.05, 0.05, 6, DARKW, true);
-    WV.beam([tx, ty, z + 0.42], [tx, ty, z + 0.47], 0.46, 0.46, 18, OAK, true);
-    mug(WV, tx - 0.17, ty + 0.12, z + 0.47, [0.7, 0.16, 0.16]); mug(WV, tx + 0.2, ty + 0.06, z + 0.47, [0.92, 0.9, 0.84]);
-    WV.box(tx + 0.02, ty - 0.18, z + 0.47, 0.26, 0.16, 0.025, 0.3, [0.9, 0.88, 0.82]);                                     // お皿(マシュマロ3つ)
-    for (k = 0; k < 3; k++) WV.beam([tx - 0.05 + k * 0.06, ty - 0.2 + (k % 2) * 0.04, z + 0.495], [tx - 0.05 + k * 0.06, ty - 0.2 + (k % 2) * 0.04, z + 0.53], 0.024, 0.024, 8, [0.97, 0.95, 0.9], true);
-    WV.beam([tx - 0.05, ty - 0.02, z + 0.47], [tx - 0.05, ty - 0.02, z + 0.5], 0.08, 0.08, 8, DARKW, true); GV.beam([tx - 0.05, ty - 0.02, z + 0.5], [tx - 0.05, ty - 0.02, z + 0.66], 0.065, 0.065, 8, [1.0, 0.8, 0.52], true);   // ランタン
-    A.bulb(A.LY, tx - 0.05, ty - 0.02, z + 0.6, [1.0, 0.72, 0.4], 0.7, 0, 0); A.addBlock(tx, ty, 0.5); A.deckLight(tx, ty, 1.1);
-    var hx = 14.75, hy = -553.85;
-    WV.beam([hx, hy, z], [hx, hy, z + 0.04], 0.28, 0.28, 10, DARKW, true); WV.beam([hx, hy, z + 0.04], [hx, hy, z + 2.05], 0.035, 0.035, 6, [0.55, 0.58, 0.62], true);
-    WV.beam([hx, hy, z + 2.02], [hx, hy, z + 2.26], 0.05, 0.48, 12, [0.42, 0.44, 0.48], false); GV.sphere(hx, hy, z + 1.98, 0.09, 6, 4, [1, 0.55, 0.2]);
-    A.bulb(A.LY, hx, hy, z + 1.96, [1.0, 0.55, 0.2], 1.1, 0, 0); A.bulb(A.LY, hx, hy, z + 0.6, [1.0, 0.5, 0.2], 1.3, 3, 0); A.addBlock(hx, hy, 0.32); A.deckLight(hx, hy, 0.8);
-    // 光の天井(3本の 竿に 電球の ひも)
-    var P3 = [[14.35, -553.35], [18.6, -553.2], [16.35, -561.1]], top = z + 2.7;
-    P3.forEach(function (p) { WV.beam([p[0], p[1], z - 0.05], [p[0], p[1], top + 0.1], 0.04, 0.035, 6, DRIFT, true); GV.sphere(p[0], p[1], top + 0.14, 0.05, 6, 4, [1, 0.86, 0.55]); A.addBlock(p[0], p[1], 0.12); });
-    for (k = 0; k < 3; k++) { var a = P3[k], b = P3[(k + 1) % 3]; A.strand(A.LY, A.catenary([a[0], a[1], top], [b[0], b[1], top], 0.5, 10), 0.3, function (d, n) { return n % 4 === 0 ? [1.0, 0.95, 0.88] : (n % 9 === 4 ? [1.0, 0.5, 0.7] : [1.0, 0.78, 0.42]); }, 0.11, 1, k * 3); }
-    A.strand(A.LY, A.catenary([P3[0][0], P3[0][1], top - 0.05], [(P3[1][0] + P3[2][0]) / 2, (P3[1][1] + P3[2][1]) / 2, top - 0.05], 0.7, 10), 0.34, function () { return [1.0, 0.86, 0.6]; }, 0.1, 8, 1);
+    var GB = new A.Batch(), gp = A.catenary([X, g1 - 0.05, z + 0.9], [X, g0 + 0.05, z + 0.9], 0.16, 10), GL = A.linB(GB);
+    for (k = 1; k < gp.length; k++) GL.beam(gp[k - 1], gp[k], 0.036, 0.036, 7, [0.56, 0.05, 0.11]);
+    VIP.rope = GB.mesh(new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x3a0610 }), A.root, '特等席の 門のロープ');
+    TK = window.OBRA_hamabeTokutou || null;
+    if (TK) TK.build(A, VIP, { pillow: pillow, drape: drape });
   }
   function mulc3(c, k) { return [c[0] * k, c[1] * k, c[2] * k]; }
-  function flatQ(B, x0, x1, y0, y1, z, c) { B.quad([x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z], c, null, [0, 0, 1]); }
-  function mug(WV, x, y, z, c) { WV.beam([x, y, z], [x, y, z + 0.1], 0.04, 0.045, 8, c, true); WV.beam([x + 0.045, y, z + 0.03], [x + 0.065, y, z + 0.07], 0.01, 0.01, 4, c, true); WV.beam([x, y, z + 0.09], [x, y, z + 0.092], 0.038, 0.038, 8, [0.36, 0.2, 0.1], false); }
   // ふっくらした クッション(角の丸い箱: 球を 箱に 近づけた形。e が 小さいほど 四角い)
   function pillow(B, cx, cy, z0, sx, sy, sz, c, e, tilt) {
     var SW = 14, SH = 8, rows = [], i, j, cl = A.lin(c), hx = sx / 2, hy = sy / 2, hz = sz / 2, zc = z0 + hz, ct = Math.cos(tilt || 0), st = Math.sin(tilt || 0);
@@ -238,36 +200,27 @@
       CV.quad([a + 0.01, ya + 0.034, zBack], [b - 0.01, yb + 0.034, zBack], [b - 0.02, yb + 0.035, zBack - 0.05], [a + 0.02, ya + 0.035, zBack - 0.05], mulc3(stripe, 0.9), null, na);   // ふさ
     }
   }
-  function sofa(WV, CV, cx, cy, z, i) {          // 2人がけ(背もたれは 北・座る人は 南を向く)。i=0 生成りに 赤い毛布、i=1 深い赤に 生成りの毛布
-    var B = A.G.vc, w = 1.62, d = 0.86, KINARI = [0.96, 0.92, 0.82], AKA = [0.55, 0.1, 0.12], BODY = i ? AKA : KINARI, CU = i ? [0.6, 0.13, 0.15] : [0.94, 0.9, 0.8], TH = i ? KINARI : AKA, LEG = [0.3, 0.2, 0.13];
-    var yF = cy - d / 2, yB = cy + d / 2;
-    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (q) { WV.beam([cx + q[0] * (w / 2 - 0.1), cy + q[1] * (d / 2 - 0.1), z], [cx + q[0] * (w / 2 - 0.1), cy + q[1] * (d / 2 - 0.1), z + 0.1], 0.03, 0.022, 6, LEG, true); });
-    pillow(B, cx, cy, z + 0.08, w, d, 0.26, BODY, 0.28);                                                 // 土台(布ばり・角が 丸い)
-    pillow(B, cx, yB - 0.12, z + 0.2, w - 0.06, 0.24, 0.66, BODY, 0.3, -0.12);                           // 背もたれ(うしろも 布ばり)
-    [-1, 1].forEach(function (sd) { pillow(B, cx + sd * (w / 2 - 0.1), cy + 0.02, z + 0.22, 0.22, d - 0.04, 0.36, BODY, 0.32); });   // ひじかけ(丸い)
-    pillow(B, cx - 0.36, cy - 0.08, z + 0.3, 0.66, 0.6, 0.17, CU, 0.42);                                // 座面の クッション(ふくらみ)
-    pillow(B, cx + 0.36, cy - 0.08, z + 0.3, 0.66, 0.6, 0.17, mulc3(CU, 0.97), 0.42);
-    pillow(B, cx - 0.35, yB - 0.27, z + 0.43, 0.6, 0.18, 0.42, mulc3(CU, 0.98), 0.45, -0.2);             // 背の クッション
-    pillow(B, cx + 0.35, yB - 0.27, z + 0.43, 0.6, 0.18, 0.42, mulc3(CU, 0.95), 0.45, -0.2);
-    pillow(B, cx + (i ? 0.52 : -0.52), yB - 0.36, z + 0.47, 0.3, 0.13, 0.28, TH, 0.5, -0.35);           // 小さい クッション
-    drape(CV, cx - (i ? 0.1 : 0.62), cx + (i ? 0.62 : 0.1), yB - 0.2, yB + 0.09, z + 0.9, z + 0.62, z + 0.46, TH);   // 背に かけた 毛布
-  }
 
   // ================= スタンプ(端末に 覚える・日本の日付で やり直し) =================
-  var KEY = 'obra_hamabe_stamp_v1', ST = { d: '', s: [] }, UNLOCK = false, inVipNow = false, vipHintT = -99, vipWelcome = false;
+  var KEY = 'obra_hamabe_stamp_v1', ST = { d: '', s: [] }, UNLOCK = false, inVipNow = false, vipHintT = -99;
   function jstDay() { return new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); }
   function stLoad() {
     var d = jstDay(), o = null;
     try { o = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { o = null; }
     ST = (o && o.d === d && o.s && o.s.length !== undefined) ? { d: d, s: o.s.filter(function (k) { return k >= 0 && k < STALLS.length; }) } : { d: d, s: [] };
   }
+  // 2026-12-26 ノブさん「アクションを 全部 やった後に 開いたら 誰でも 入れる」→ 一度 6つ そろえたら、日が かわっても ずっと 入れる(端末に 覚える)
+  var KEY2 = 'obra_hamabe_tokutou_v1', OPEN = false;
+  function openLoad() { try { OPEN = localStorage.getItem(KEY2) === '1'; } catch (e) { } if (!OPEN && stDone()) openSave(); }
+  function openSave() { OPEN = true; try { localStorage.setItem(KEY2, '1'); } catch (e) { } }
+  function vipOK() { return OPEN || stDone(); }
   function stSave() { try { localStorage.setItem(KEY, JSON.stringify(ST)); } catch (e) { } }
   function stDone() { return STALLS.length > 0 && ST.s.length >= STALLS.length; }
   function stAdd(k) {
     if (ST.d !== jstDay()) stLoad();
     if (ST.s.indexOf(k) >= 0) return false;
     ST.s.push(k); stSave(); cardDraw(true);
-    if (stDone()) toast('✨ スタンプ 6つ! 特等席のデッキ(会場の 西の はし)に 入れます', 4200);
+    if (stDone()) { if (!OPEN) toast('♛ スタンプ 6つ! 特等席が ひらきました。これからは いつでも 入れます(会場の 西の はし)', 5200); openSave(); cardDraw(true); }
     return true;
   }
   function stampTick(p, step) {
@@ -524,10 +477,10 @@
     UI.input.addEventListener('input', function () { var n = cps(UI.input.value).length; UI.cnt.textContent = Math.min(n, 99) + ' / ' + CF['願いの花火']['文字の数']; UI.cnt.style.color = n > CF['願いの花火']['文字の数'] ? '#ff9a9a' : ''; });
     UI.wish.querySelector('.no').addEventListener('click', wishClose);
     UI.wish.querySelector('.go').addEventListener('click', wishSubmit);
-    UI.btn.addEventListener('click', function () { var n = NEAR; if (!n) return; if (n.kind === 'post') wishOpen(); else if (n.kind === 'fire') roastStart(n.f); btnRefresh(true); });
+    UI.btn.addEventListener('click', function () { var n = NEAR; if (!n) return; if (n.kind === 'post') wishOpen(); else if (n.kind === 'vip') TK.ask(); else if (n.kind === 'fire') roastStart(n.f); btnRefresh(true); });
     UI.roast.querySelector('.go').addEventListener('click', function () { if (!ROAST) return; if (ROAST.done) roastStart(ROAST.f); else roastEat(false); });
     UI.roast.querySelector('.no').addEventListener('click', function () { roastStop(); btnRefresh(true); });
-    UI.card.addEventListener('click', function () { tip(stDone() ? '✨ 特等席に 入れます(会場の デッキの 西の はし)' : '屋台の前に 立つと スタンプ。6つで 特等席へ(今日だけ)'); });
+    UI.card.addEventListener('click', function () { tip(vipOK() ? '♛ 特等席に いつでも 入れます(会場の デッキの 西の はし)' : '屋台の前に 立つと スタンプ。6つ そろうと 特等席が ひらいて、ずっと 入れます'); });
     UI.rw = UI.roast.querySelector('.w'); UI.rb = UI.roast.querySelector('.g b'); UI.rg = UI.roast.querySelector('.go');
     cardDraw(false);
   }
@@ -538,8 +491,8 @@
     if (!UI) return;
     var h = '<b>屋台めぐり</b>';
     STALLS.forEach(function (s) { h += '<i class="' + (ST.s.indexOf(s.k) >= 0 ? 'on' : '') + '" title="' + s.name.replace(/[<>&"]/g, '') + '">' + s.mark + '</i>'; });
-    if (stDone()) h += '<b style="margin-left:4px;color:#ffd27a">特等席 OK</b>';
-    UI.card.innerHTML = h; UI.card.classList.toggle('done', stDone());
+    if (vipOK()) h += '<b style="margin-left:4px;color:#ffd27a">特等席 OK</b>';
+    UI.card.innerHTML = h; UI.card.classList.toggle('done', vipOK());
     if (pop) { UI.card.classList.remove('pop'); void UI.card.offsetWidth; UI.card.classList.add('pop'); }
   }
   function wishOpen() { if (!UI || WISH) return; UI.wish.hidden = false; UI.input.value = ''; UI.cnt.textContent = '0 / ' + CF['願いの花火']['文字の数']; UI.cnt.style.color = ''; setTimeout(function () { try { UI.input.focus(); } catch (e) { } }, 30); }
@@ -565,7 +518,7 @@
   function btnRefresh(force) {
     if (!UI) return;
     var show = !!NEAR && !ROAST && UI.wish.hidden && !WISH;
-    if (show) { var t = NEAR.kind === 'post' ? '🎆 願いの花火を 上げる' : '🔥 マシュマロを 焼く'; if (UI.btn.textContent !== t) UI.btn.textContent = t; }
+    if (show) { var t = NEAR.kind === 'vip' ? '♛ 花火を 見る' : NEAR.kind === 'post' ? '🎆 願いの花火を 上げる' : '🔥 マシュマロを 焼く'; if (UI.btn.textContent !== t) UI.btn.textContent = t; }
     UI.btn.hidden = !show;
   }
 
@@ -582,17 +535,18 @@
     var p = H.getPos(), walkV = p.view === 'walk', photo = document.body.classList.contains('photo'), intro = document.getElementById('intro'), introOn = !!(intro && intro.offsetWidth > 0);
     var nearVenue = p.x > -20 && p.x < 85 && p.y > -585 && p.y < -515;
     if (walkV && nearVenue) stampTick(p, step);
-    // 特等席: たまったら あく(中に いる間は 日がかわっても しめない)
+    // 特等席: たまったら あく(一度 ひらけば ずっと)
     inVipNow = inVip(p.x, p.y);
-    var want = stDone() || (UNLOCK && inVipNow); if (want !== UNLOCK) UNLOCK = want;
+    var want = vipOK() || (UNLOCK && inVipNow); if (want !== UNLOCK) UNLOCK = want;
     if (VIP && VIP.rope) VIP.rope.visible = !UNLOCK;
-    if (VIP && !UNLOCK && walkV && Math.hypot(p.x - VIP.gx, p.y - VIP.gy) < 2.3 && TT - vipHintT > 12) { vipHintT = TT; if (H.hint) H.hint('🎟 特等席: 屋台を 6つ まわると 入れます(いま ' + ST.s.length + ' / ' + STALLS.length + ')'); }
-    if (inVipNow && !vipWelcome) { vipWelcome = true; toast('🎆 特等席へ ようこそ。花火の まんなかが まっすぐ 見えます', 3200); }
+    if (VIP && !UNLOCK && walkV && Math.hypot(p.x - VIP.gx, p.y - VIP.gy) < 2.3 && TT - vipHintT > 12) { vipHintT = TT; if (H.hint) H.hint('🎟 特等席: 屋台を 6つ まわると ひらきます(いま ' + ST.s.length + ' / ' + STALLS.length + ')'); }
+    if (TK) TK.tick(step, inVipNow && UNLOCK, walkV && !photo && !introOn && !WISH && !ROAST);
     // ボタン
     NEAR = null;
     if (walkV && !photo && !introOn && nearVenue) {
       var best = 1e9, dpo = Math.hypot(p.x - POST.x, p.y - POST.y);
       if (dpo < CF['願いの花火']['近づく']) { NEAR = { kind: 'post' }; best = dpo; }
+      if (TK && inVipNow && UNLOCK && !TK.busy()) { best = 0; NEAR = { kind: 'vip' }; }
       FIRES.forEach(function (f) { var d = Math.hypot(p.x - f.x, p.y - f.y); if (d < f.r && d < best) { best = d; NEAR = { kind: 'fire', f: f }; } });
     }
     btnRefresh(false);
@@ -609,14 +563,14 @@
     A = api; THREE = api.THREE; H = api.H; CF = api.CFG['あそび']; if (!CF) return;
     prep(); buildPost(); buildVip(); buildMarsh();
     A.setBlock(vipBlock);
-    stLoad(); makeUI();
+    stLoad(); openLoad(); makeUI();
     READY = true;
   }
   window.OBRA_hamabeAsobi = OFF ? null : {
     signs: signs, build: build, tick: tick, night: night, fuseru: fuseru,
     dbg: {          // 確かめ用(試しが使う)
       state: function () { return { ready: READY, stamps: ST.s.slice(), day: ST.d, unlock: UNLOCK, inVip: inVipNow, near: NEAR ? (NEAR.kind + (NEAR.f ? ':' + NEAR.f.name : '')) : null, roast: ROAST ? { d: +ROAST.d.toFixed(3), done: ROAST.done, zone: zoneOf(ROAST.d), m: ROAST.m } : null, wish: WISH ? { t: +WISH.t.toFixed(2), tb: WISH.tb, n: WISH.n, text: WISH.text, burst: WISH.burst } : null, post: POST, tube: TUBE, fires: FIRES.map(function (f) { return [f.name, +f.x.toFixed(2), +f.y.toFixed(2), +f.z.toFixed(2), f.r]; }), vip: VIP ? { X: VIP.X, yN: VIP.yN, yS: VIP.yS, gx: VIP.gx, gy: VIP.gy, rope: !!(VIP.rope && VIP.rope.visible) } : null, ui: UI ? { btn: UI.btn.hidden ? null : UI.btn.textContent, card: !UI.card.hidden, roast: !UI.roast.hidden, wish: !UI.wish.hidden, toast: UI.toast.hidden ? null : UI.toast.textContent } : null }; },
-      stampAll: function () { STALLS.forEach(function (s) { stAdd(s.k); }); }, stampReset: function () { ST = { d: jstDay(), s: [] }; stSave(); cardDraw(false); },
+      stampAll: function () { STALLS.forEach(function (s) { stAdd(s.k); }); }, stampReset: function () { ST = { d: jstDay(), s: [] }; stSave(); OPEN = false; try { localStorage.removeItem(KEY2); } catch (e) { } cardDraw(false); }, isOpen: function () { return OPEN; },
       stampFake: function (d, s) { ST = { d: d, s: s }; stSave(); }, stLoad: function () { stLoad(); return ST; },
       wish: function (t) { var r = fuseru(t, CF['願いの花火']['文字の数']); wishLaunch(r.text); return r; }, wishOpen: wishOpen,
       roast: function (i) { roastStart(FIRES[i || 0]); }, setD: function (d) { if (ROAST) ROAST.d = d; }, eat: function () { roastEat(false); }, stop: roastStop,

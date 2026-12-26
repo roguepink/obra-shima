@@ -1315,7 +1315,9 @@
           addBlock: addBlock, addRect: addRect, addSeg: addSeg, addSign: addSign, at: at, sAtX: sAtX, hT: hT, inDeck: inDeck, deck: function () { return DECK; },
           deckLight: function (x, y, k) { DECKL.push([x, y, k]); }, setBlock: function (fn) { XBLOCK = fn; },
           fwShared: function () { if (!FW.MAT) makeFwMats(); return fwShared(); }, fwMat: function (sh, mir) { return fwMatMake(sh, mir || 0); }, fwU: function () { return FW.U; },
-          emitShell: emitShell, fwColors: function () { return CFG['花火']['色']; }, night: function () { return NIGHT; } });
+          emitShell: emitShell,
+          fw: { SOU: FW_SOU, root: function () { return FW.root; }, chunks: function () { return FW.loaded ? FW.loaded.chunks : null; }, time: fwTime, dur: function () { return FW.loaded ? FW.loaded.dur : 0; }, U: function () { return FW.U; }, live: function () { return showState(Date.now()).cur; }, start: fwStartPick, stop: fwStopMine, mine: function () { return !!(FW.test && FW.test.mine); }, sound: function () { return FW.sound; }, soundSet: fwSoundSet },
+          warm: function (m, k) { WARM.push([m, k]); }, vis: function (o, c, r, lim) { VIS.push({ o: o, c: c, r: r, lim: lim }); }, fwColors: function () { return CFG['花火']['色']; }, night: function () { return NIGHT; } });
       } catch (e) { console.error('浜の あそび', e); ASOBI = null; XBLOCK = null; }
     }
     // 材料ごとに 1つの形にする(木・布・あかり・看板 = 描く回数 4)+ 光の点 1つ
@@ -1650,7 +1652,7 @@
       n = Math.round(150 * kk); for (i = 0; i < n; i++) { dir = fwSphere(i, n, ph + 2); sp = 26 * SZ * (0.5 + r()); add(5, dir[0] * sp, dir[1] * sp, dir[2] * sp, 4.2, [1.0, 0.95, 0.8], 1.1); }
     }
   }
-  function fwShared() { return { uT: { value: 0 }, uScale: { value: 800 }, uMinPx: { value: 1.6 }, uMaxPx: { value: 14 }, uFogC: { value: new THREE.Color(0x0c1530) }, uFogN: { value: 260 }, uFogF: { value: 2200 }, uWater: { value: 0.05 } }; }
+  function fwShared() { return { uT: { value: 0 }, uScale: { value: 800 }, uMinPx: { value: 1.6 }, uMaxPx: { value: 14 }, uFogC: { value: new THREE.Color(0x0c1530) }, uFogN: { value: 260 }, uFogF: { value: 2200 }, uWater: { value: 0.05 }, uYose: { value: new THREE.Vector2(1, 1) } }; }          // uYose: 玉の 開く場所だけを 横に よせる・縦に のばす(花火の形は そのまま)。特等席の 縦の画面だけが 使う。ふだんは 1,1
   function makeFwMats() {
     var shared = fwShared();
     FW.U = shared;
@@ -1661,22 +1663,22 @@
       var mt = new THREE.ShaderMaterial({
         uniforms: u, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
         vertexShader: [
-          'uniform float uT, uScale, uMinPx, uMaxPx, uMir, uWater, uFogN, uFogF;',
+          'uniform float uT, uScale, uMinPx, uMaxPx, uMir, uWater, uFogN, uFogF; uniform vec2 uYose;',
           'attribute vec3 aV; attribute vec4 aA; attribute vec4 aC; attribute vec4 aE;',
           'varying vec3 vCol; varying float vA; varying float vFog;',
           'void main(){',
-          '  float kd = aA.z, tb = aA.x, life = aA.y, lag = aA.w, T = uT - lag, b = 0.0, gr = 1.0; vec3 p = position, col = aC.rgb;',
+          '  float kd = aA.z, tb = aA.x, life = aA.y, lag = aA.w, T = uT - lag, b = 0.0, gr = 1.0; vec3 ps = vec3(40.0 + (position.x - 40.0) * uYose.x, position.y * uYose.y, position.z), p = ps, col = aC.rgb;',
           '  float sd = fract(sin(dot(aV, vec3(12.9898, 78.233, 37.719))) * 43758.5453);',
           '  if (kd < 1.5) {',
           '    float u = (T - (tb - life)) / life;',
-          '    if (u > 0.0 && u < 1.0) { float e = 1.0 - (1.0 - u) * (1.0 - u); p = mix(aV, position, e); if (kd < 0.5) { b = 1.8; col = vec3(1.0, 0.85, 0.55); } else { p.x += sin(T * 37.0 + lag * 90.0) * 0.25; p.z += cos(T * 29.0 + lag * 70.0) * 0.25; b = 0.9 * exp(-lag * 4.0); col = vec3(1.0, 0.7, 0.35); } }',
+          '    if (u > 0.0 && u < 1.0) { float e = 1.0 - (1.0 - u) * (1.0 - u); p = mix(vec3(40.0 + (aV.x - 40.0) * uYose.x, aV.y, aV.z), ps, e); if (kd < 0.5) { b = 1.8; col = vec3(1.0, 0.85, 0.55); } else { p.x += sin(T * 37.0 + lag * 90.0) * 0.25; p.z += cos(T * 29.0 + lag * 70.0) * 0.25; b = 0.9 * exp(-lag * 4.0); col = vec3(1.0, 0.7, 0.35); } }',
           '  } else {',
           '    float a = T - tb;',
           '    if (a > 0.0 && a < life) {',
           '      float k = 2.0, g = 3.0;',
           '      if (kd > 12.5) { k = 2.2; g = 7.0; } else if (kd > 11.5) { k = 1.6; g = 1.2; } else if (kd > 10.5) { k = 1.0; g = 2.6; } else if (kd > 9.5) { k = 2.0; g = 2.6; } else if (kd > 8.5) { k = 1.2; g = 9.0; } else if (kd > 7.5) { k = 0.45; g = 8.0; }',
           '      else if (kd > 6.5) { k = 2.2; g = 0.2; } else if (kd > 5.5) { k = 1.8; g = 1.1; } else if (kd > 4.5) { k = 2.4; g = 2.0; } else if (kd > 2.5) { k = 1.1; g = 2.3; }',
-          '      float d = (1.0 - exp(-k * a)) / k; p = position + aV * d; p.y -= 0.5 * g * a * a;',
+          '      float d = (1.0 - exp(-k * a)) / k; p = ps + aV * d; p.y -= 0.5 * g * a * a;',
           '      if (kd > 11.5 && kd < 12.5) { p.x += sin(a * 9.0 + sd * 40.0) * a * 2.2; p.y += cos(a * 7.0 + sd * 33.0) * a * 1.6; p.z += sin(a * 8.0 + sd * 21.0) * a * 1.8; }',          // 蜂: くるくる
           '      float f = a / life; b = pow(1.0 - f, 2.0) * 1.3 + exp(-a * 8.0) * 1.5 * step(lag, 0.001);',
           '      vec3 cc = aC.rgb; if (aE.w > 0.0) { float ch = smoothstep(aE.w, aE.w + 0.12, a); cc = mix(aC.rgb, aE.rgb, ch); b += 0.6 * exp(-abs(a - aE.w) * 18.0) * step(lag, 0.001); }',          // 変化: 色が 変わる 瞬間に すこし 光る
@@ -1691,7 +1693,7 @@
           '      if (kd > 12.5) b *= 1.1;',
           '      b *= exp(-lag * ((kd > 2.5 && kd < 3.5) || (kd > 10.5 && kd < 11.5) ? 1.3 : (kd > 7.5 && kd < 8.5 ? 2.2 : 3.2)));',
           '      gr = (0.4 + 0.6 * smoothstep(0.0, 0.7, a)) * (1.0 - 0.5 * f); b *= (0.45 + 0.55 * smoothstep(0.0, 0.6, a)) * (1.0 - 0.45 * smoothstep(0.65, 1.0, f));',
-          '      if (kd > 13.5) { p = position + vec3(0.0, a * 0.7, 0.0); b = (0.13 * exp(-a * 3.2) + 0.035 * (1.0 - f) * (1.0 - f)) / aC.w; gr = 1.0; col = aC.rgb; }',          // 煙の明かり: 開いた玉の まわりの 煙が 光る
+          '      if (kd > 13.5) { p = ps + vec3(0.0, a * 0.7, 0.0); b = (0.13 * exp(-a * 3.2) + 0.035 * (1.0 - f) * (1.0 - f)) / aC.w; gr = 1.0; col = aC.rgb; }',          // 煙の明かり: 開いた玉の まわりの 煙が 光る
           '      if (kd > 6.5 && kd < 7.5) { b = 1.3 * (1.0 - smoothstep(0.6, 1.0, f)) * (0.78 + 0.22 * sin(a * 11.0 + sd * 50.0)) + exp(-a * 5.0) * 0.8; gr = 0.85; col = mix(vec3(1.0, 0.98, 0.92), aC.rgb, smoothstep(0.1, 0.8, a)); }',          // 文字の粒(願いの花火): ゆっくり 広がって 字の形で とまり、ちらちら光って 消える
           '    }',
           '  }',
@@ -1735,14 +1737,30 @@
     lau.forEach(function (sh, i) { var t = sh.tb - sh.rise, a = lau[i - 1], b = lau[i + 1]; sh.solo = (!a || t - (a.tb - a.rise) > 1.6) && (!b || (b.tb - b.rise) - t > 1.6); });
     FW.loaded = { slot: slot, shells: shells, chunks: chunks, start: slot.start, dur: slot.dur, lau: lau }; FW.ptr = 0; FW.lp = 0; FW.hp = 0;
   }
+  // 2026-12-26 1つの玉の 光が 開く所から どれだけ ひろがるか(東西 dx・高さ dz)と 時間。特等席の「花火だけの画面」が、ぜんぶ おさまる 画角を 決めるのに使う。
+  //   計算は 花火の粒の材料(fwMatMake)の 動きと 同じ式。暗くなって 見えない 終わりのほうは 数えない
+  var FW_SOU = 9;
+  function fwK(kd) { return kd > 12.5 ? [2.2, 7] : kd > 11.5 ? [1.6, 1.2] : kd > 10.5 ? [1, 2.6] : kd > 9.5 ? [2, 2.6] : kd > 8.5 ? [1.2, 9] : kd > 7.5 ? [0.45, 8] : kd > 6.5 ? [2.2, 0.2] : kd > 5.5 ? [1.8, 1.1] : kd > 4.5 ? [2.4, 2] : kd > 2.5 ? [1.1, 2.3] : [2, 3]; }
+  function fwHirogari(B, sh, n0) {
+    var n = B.pos.length / 3, x0 = 0, x1 = 0, z0 = 0, z1 = 0, t1 = sh.tb, i, j, a, q, d, x, z;
+    for (i = n0; i < n; i++) {
+      var kd = B.a[i * 4 + 2], lf = B.a[i * 4 + 1], fm = kd > 7.5 && kd < 10.5 ? 0.85 : 0.62;
+      if (kd < 1.5 || kd > 13.5 || B.a[i * 4 + 3] > 0.001) continue;
+      q = fwK(kd); t1 = Math.max(t1, B.a[i * 4] + lf * fm);
+      for (j = 1; j < 5; j++) { a = lf * fm * j / 4; d = (1 - Math.exp(-q[0] * a)) / q[0]; x = B.pos[i * 3] - sh.cx + B.v[i * 3] * d; z = B.pos[i * 3 + 1] - sh.cz + B.v[i * 3 + 1] * d - 0.5 * q[1] * a * a; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+    }
+    return { t0: sh.tb - (sh.rise || 0), t1: t1, cx: sh.cx, cz: sh.cz, lx: sh.lx === undefined ? sh.cx : sh.lx, x0: x0, x1: x1, z0: z0, z1: z1 };
+  }
   function fwChunkMake(ch) {
       var B = { pos: [], v: [], a: [], c: [], e: [] };
-      ch.sh.forEach(function (sh) { emitShell(B, sh, KARUI); var ne = B.pos.length / 3 * 4; while (B.e.length < ne) B.e.push(0, 0, 0, 0); });          // 色の変わらない粒は 0
+      ch.bx = [];
+      ch.sh.forEach(function (sh) { var n0 = B.pos.length / 3; emitShell(B, sh, KARUI); ch.bx.push(fwHirogari(B, sh, n0)); var ne = B.pos.length / 3 * 4; while (B.e.length < ne) B.e.push(0, 0, 0, 0); });          // 色の変わらない粒は 0
       var g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(B.pos, 3)); g.setAttribute('aV', new THREE.Float32BufferAttribute(B.v, 3));
       g.setAttribute('aA', new THREE.Float32BufferAttribute(B.a, 4)); g.setAttribute('aC', new THREE.Float32BufferAttribute(B.c, 4)); g.setAttribute('aE', new THREE.Float32BufferAttribute(B.e, 4));
       g.boundingSphere = new THREE.Sphere(new THREE.Vector3(40, 60, 640), 600);
       var o = new THREE.Points(g, FW.MAT), m = new THREE.Points(g, FW.MATM); o.frustumCulled = false; m.frustumCulled = false; o.renderOrder = 6; m.renderOrder = 4; o.visible = false; m.visible = false; o.name = '花火'; m.name = '花火(水に うつる)';
+      o.layers.enable(FW_SOU);                               // 特等席の「花火だけの画面」(hamabe_tokutou.js)の カメラにも 写る
       FW.root.add(o); FW.root.add(m); ch.o = o; ch.m = m; ch.n = B.pos.length / 3;
   }
   function fwChunkDrop(ch) { if (!ch.o) return; FW.root.remove(ch.o); FW.root.remove(ch.m); ch.o.geometry.dispose(); ch.o = ch.m = null; }
@@ -1861,6 +1879,11 @@
     var n = st.nxt; if (!n) return { l1: '—', l2: '', l3: '', short: '' };
     return { l1: n.hhmm, l2: dayWord(n, now) + ' ・ あと ' + fmtLeft(n.start - now), l3: '毎晩 ' + F['毎晩']['時'] + ' ・ 土曜は ' + F['土曜']['時'] + ' も ・ ' + n.name, short: '🎆 つぎの花火 ' + (dayWord(n, now) === '今日' ? '' : dayWord(n, now) + ' ') + n.hhmm + ' (あと ' + fmtLeft(n.start - now) + ')' };
   }
+  function fwSoundSet(on) {
+    if (on && !FW.sound) { if (fwAudioOn()) FW.sound = true; } else if (!on) FW.sound = false;
+    var bs = document.getElementById('hfwSnd'); if (bs) bs.textContent = FW.sound ? '🔊 音を消す' : '🔇 音をつける';
+    otoShare(FW.sound); return FW.sound;
+  }
   function fwPanelBuild() {
     var el = document.createElement('div'); el.id = 'hamabeFW'; el.hidden = true; if (/[?&]satsuei=1/.test(location.search)) el.style.setProperty('display', 'none', 'important');
     el.setAttribute('style', 'position:fixed;left:12px;top:122px;z-index:30;max-width:min(300px,64vw);padding:7px 10px;border-radius:14px;background:rgba(14,20,40,.72);border:1px solid rgba(255,207,112,.45);color:#fff1da;font:600 12.5px/1.45 "Hiragino Sans","Noto Sans JP",sans-serif;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);word-break:keep-all;overflow-wrap:anywhere');
@@ -1878,7 +1901,7 @@
     el.appendChild(pk); FW.pick = pk;
     bp.addEventListener('click', function () { pk.hidden = !pk.hidden; });
     bt.addEventListener('click', function () { if (FW.test && FW.test.mine && Date.now() < FW.test.start + FW.test.dur * 1000) fwStopMine(); else fwStartMine(); });
-    bs.addEventListener('click', function () { if (!FW.sound) { if (fwAudioOn()) { FW.sound = true; bs.textContent = '🔊 音を消す'; } } else { FW.sound = false; bs.textContent = '🔇 音をつける'; } otoShare(FW.sound); });
+    bs.addEventListener('click', function () { fwSoundSet(!FW.sound); });
     bn.addEventListener('click', function () { if (window.__obra && __obra.setTime) __obra.setTime('night'); });
     document.body.appendChild(el); FW.panel = el;
   }

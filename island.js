@@ -1475,6 +1475,7 @@
     if ((++hosoTick % 12) === 5) hosoCull();
     if ((frame & 3) === 0) drawMini();
     if (KARUI) autoPr();
+    if (window.OBRA_GAMEN && window.OBRA_GAMEN(renderer, scene, dt)) return;          // 2026-12-26 特等席の「花火だけの画面」が 出ている間は、島の かわりに そちらを描く(hamabe_tokutou.js)
     renderer.render(scene, camera);
   }
   // 2026-12-21 ノブさん「重たさが 気になる。スマホで サクサク。パソコンは そのまま」
