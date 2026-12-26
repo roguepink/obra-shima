@@ -225,7 +225,7 @@
     function sw(pts, r, col, part, mat, seg, up) { P.add(sweep(T, pts, r, lod ? Math.max(5, QS(seg || 12)) : (seg || 12), up), col, [0, 0, 0], null, null, part, mat); }
     function ring(r, t, col, pos, rot, scl, part, mat) { P.add(new T.TorusGeometry(r, t, lod ? 12 : 10, lod ? 24 : 26), col, pos, rot || [Math.PI / 2, 0, 0], scl, part, mat); }
     var HY = D.HY, HR = D.HR, HIP = D.HIP, SH = D.SH, NK = D.NECK, i, j, T2 = L.top2 || '#fff7f0', TL = NK - HIP, man = L.body === 'おとこ';
-    var skirt = L.bot === 'スカート', shorts = L.bot === 'ショート';
+    var skirt = L.bot === 'スカート', shorts = L.bot === 'ショート', wa = L.top === 'きもの', hakama = wa && L.bot === 'はかま';   // きもの = 作品のキャラの お正月の はれ着(2026-12-26。選ぶ画面には 出さない)
     function mixc(c, d, k) { return '#' + new T.Color(c).lerp(new T.Color(d), k).getHexString(); }
 
     // ===== 足とくつ(丸い 大きめのブーツ) =====
@@ -236,10 +236,18 @@
       sw([V(x, BT + 0.012 * s, -0.002), V(x, BT * 0.55, 0), V(x, 0.03 * s, 0.006)], [0.062 * s, 0.06 * s, 0.066 * s], L.shoe, pt, 0, 12);
       ball(0.07 * s, L.shoe, [x * 1.03, 0.046 * s, 0.04 * s], [0.98, 0.7, 1.4], 14, 9, pt);
       P.add(new T.CylinderGeometry(0.071 * s, 0.073 * s, 0.022 * s, 16), mixc(L.shoe, '#2a1c20', 0.6), [x * 1.03, 0.011 * s, 0.034 * s], null, [0.98, 1, 1.42], pt);   // くつ底
-      ring(0.058 * s, 0.017 * s, T2, [x, BT + 0.012 * s, -0.002], null, null, pt, 3);                                     // ブーツの もこもこ
+      if (!wa) ring(0.058 * s, 0.017 * s, T2, [x, BT + 0.012 * s, -0.002], null, null, pt, 3);                                     // ブーツの もこもこ
     });
     // ===== 下 =====
-    if (skirt) {
+    if (wa) {                                                                      // きものの すそ(まっすぐ)/ はかま(ひだのある すそ広がり)
+      var kt = HIP + 0.1 * s, kb = 0.075 * s, kw = hakama ? 0.215 : 0.158, kc = hakama ? L.botC : L.topC, kg = new T.LatheGeometry([new T.Vector2(0.001, kb + 0.02), new T.Vector2(kw * 0.97 * s, kb), new T.Vector2(kw * s, kb + 0.012 * s), new T.Vector2(lerpN(kw, 0.165, 0.5) * s, (kb + HIP) / 2), new T.Vector2(0.16 * s, HIP), new T.Vector2(0.13 * s, kt)], 48), kp = kg.attributes.position;
+      if (hakama) for (i = 0; i < kp.count; i++) { var kx = kp.getX(i), kz = kp.getZ(i), ky = kp.getY(i); if (Math.hypot(kx, kz) < 0.01) continue; var ka = Math.atan2(kz, kx), kf = Math.max(0, (HIP - ky) / (HIP - kb)), kv = 1 + 0.055 * kf * Math.cos(ka * 12); kp.setXYZ(i, kx * kv, ky, kz * kv); }
+      kg.computeVertexNormals(); P.add(kg, kc, [0, 0, 0], null, [1, 1, 0.86], 0, 3);
+      if (!hakama) {                                                               // 前の 合わせ目(左の身ごろが 上)と すその もよう
+        sw([V(-0.035 * s, HIP + 0.02 * s, 0.158 * s * 0.86 + 0.002), V(-0.05 * s, (kb + HIP) / 2, 0.16 * s * 0.86), V(-0.07 * s, kb + 0.01 * s, 0.142 * s * 0.86 + 0.004)], [[0.006 * s, 0.005], [0.006 * s, 0.005], [0.006 * s, 0.005]], mixc(L.topC, '#3a2030', 0.35), 0, 3, 6);
+        [[0.4, 0.05, 0.03], [0.75, 0.1, 0.022], [0.1, 0.09, 0.02], [-0.55, 0.055, 0.026], [-0.9, 0.12, 0.02], [1.35, 0.06, 0.026], [-1.5, 0.08, 0.026], [2.3, 0.06, 0.028], [-2.4, 0.1, 0.026], [3.1, 0.07, 0.026]].forEach(function (q, n) { var hx2 = Math.sin(q[0]) * kw * s, hz2 = Math.cos(q[0]) * kw * s * 0.86; ball(q[2] * s, n % 3 ? T2 : (L.obiC || '#e6b04a'), [hx2 * 0.985, kb + q[1] * s, hz2 * 0.985], [1, 1, 0.35], 8, 6, 0, [0, q[0], 0], 3); });
+      }
+    } else if (skirt) {
       var top = HIP + 0.1 * s, bot = HIP - 0.13 * s, sk0 = new T.LatheGeometry([new T.Vector2(0.001, bot + 0.02), new T.Vector2(0.2 * s, bot), new T.Vector2(0.22 * s, bot + 0.004), new T.Vector2(0.168 * s, HIP - 0.01 * s), new T.Vector2(0.13 * s, HIP + 0.045 * s), new T.Vector2(0.09 * s, top)], lod ? 48 : 48), sp = sk0.attributes.position;
       for (i = 0; i < sp.count; i++) { var x0 = sp.getX(i), z0 = sp.getZ(i), y0 = sp.getY(i), r0 = Math.hypot(x0, z0); if (r0 < 0.01) continue; var an = Math.atan2(z0, x0), f = (top - y0) / (top - bot), wv = 1 + 0.06 * f * Math.cos(an * (lod ? 10 : 12)); sp.setXYZ(i, x0 * wv, y0, z0 * wv); }
       sk0.computeVertexNormals(); P.add(sk0, L.botC, [0, 0, 0], null, [1, 1, 0.9], 0, 3);
@@ -269,6 +277,25 @@
       ring(hr * 0.95, 0.017 * s, T2, [0, hy + 0.014, 0], null, [1, 0.86, 1], 0, 3);
       [1, -1].forEach(function (sd) { var y1 = NK - 0.05 * s, y2 = NK - 0.135 * s; tube(V(sd * 0.03 * s, y1, zAt(y1) + 0.026 * s), V(sd * 0.036 * s, y2, zAt(y2) + 0.012 * s), 0.0065 * s, 0.0065 * s, T2, 0, 6); ball(0.0115 * s, T2, [sd * 0.036 * s, y2 - 0.004, zAt(y2) + 0.012 * s], null, 7, 5); });
     }
+    if (wa) {
+      // えり: 右を先に、左の身ごろが 上(見る人から「y」の形)。中に 白い半えり
+      [[-1, 0, 0], [1, 0.006, 1]].forEach(function (q) {
+        var sd = q[0], ye = hakama ? 0.22 : 0.36, y1 = NK + 0.004 * s, y2 = NK - 0.075 * s, y3 = HIP + TL * 0.42, x1 = sd * 0.062 * s, x3 = -sd * 0.05 * s;
+        sw([V(x1, y1, 0.028 * s), V(sd * 0.05 * s, y2, zAt(y2) + 0.002 + q[1]), V(x3 * 0.2, HIP + TL * 0.6, zAt(HIP + TL * 0.6) + 0.004 + q[1])], [[0.016 * s, 0.01], [0.013 * s, 0.009], [0.004 * s, 0.008]], '#fffaf2', 0, 3, 8);
+        sw([V(x1 + sd * 0.016 * s, y1 - 0.004 * s, 0.024 * s), V(sd * 0.064 * s, y2, zAt(y2) + 0.005 + q[1]), V(sd * 0.012 * s, HIP + TL * 0.56, zAt(HIP + TL * 0.56) + 0.008 + q[1]), V(x3 * 0.8, HIP + TL * ye, zAt(HIP + TL * ye) - 0.004)], [[0.018 * s, 0.01], [0.019 * s, 0.01], [0.019 * s, 0.01], [0.018 * s, 0.006]], mixc(L.topC, lumOf(L.topC) > 0.42 ? '#7a2f4a' : '#ffffff', q[2] ? 0.24 : 0.3), 0, 3, 8);
+      });
+      sw([V(0, NK - 0.002 * s, 0.05 * s), V(0, NK - 0.05 * s, zAt(NK - 0.05 * s) + 0.001), V(0, HIP + TL * 0.6, zAt(HIP + TL * 0.6) + 0.001)], [[0.05 * s, 0.01], [0.04 * s, 0.01], [0.004 * s, 0.008]], '#fffaf2', 0, 3, 8);     // えりの 中の 白
+      ring(0.07 * s, 0.017 * s, '#fffaf2', [0, NK - 0.004 * s, -0.006 * s], [Math.PI / 2 - 0.12, 0, 0], [1, 0.95, 1], 0, 3);
+      // 帯(はかまは 細い ひも)
+      var oc = L.obiC || '#e6b04a', oy = HIP + TL * (hakama ? 0.2 : 0.3), oh = hakama ? 0.022 : 0.05, od = new T.CylinderGeometry(1, 1, oh * 2 * s, 30, 1), oq = (zAt(oy) / 0.86 + 0.009 * s);
+      P.add(od, oc, [0, oy, 0], null, [oq, 1, oq * 0.87], 0, 3);
+      if (hakama) { [1, -1].forEach(function (sd) { sw([V(0, oy, zAt(oy) + 0.012 * s), V(sd * 0.03 * s, oy - 0.05 * s, zAt(oy) + 0.02 * s), V(sd * 0.026 * s, oy - 0.12 * s, zAt(oy) + 0.024 * s)], [0.009 * s, 0.009 * s, 0.009 * s], oc, 0, 3, 6); }); ball(0.018 * s, oc, [0, oy, zAt(oy) + 0.016 * s], null, 8, 6, 0, null, 3); }
+      else {
+        P.add(new T.CylinderGeometry(1, 1, 0.014 * s, 30, 1), mixc(oc, '#c4464a', 0.75), [0, oy, 0], null, [oq + 0.004 * s, 1, (oq + 0.004 * s) * 0.87], 0, 3);        // 帯じめ
+        P.add(new T.BoxGeometry(0.15 * s, 0.135 * s, 0.07 * s), oc, [0, oy + 0.005 * s, -zAt(oy) - 0.03 * s], [0.08, 0, 0], null, 0, 3);                              // うしろの お太鼓
+        P.add(new T.BoxGeometry(0.156 * s, 0.022 * s, 0.078 * s), mixc(oc, '#ffffff', 0.35), [0, oy + 0.0 * s, -zAt(oy) - 0.031 * s], [0.08, 0, 0], null, 0, 3);
+      }
+    }
     function lerpN(a, b, t) { return a + (b - a) * t; }
     function zAt(y) {                                                            // 服の 前の面(ボタンや ポケットを 服に ぴったり つける)
       var K = [[hy, hr], [HIP + 0.05 * s, hr * 0.93], [HIP + TL * 0.45, chest * 1.04], [NK - 0.12 * s, chest], [NK - 0.055 * s, chest * 0.82], [NK, 0.07 * s]], q = K[0][1];
@@ -284,7 +311,13 @@
       ball(0.05 * s * puf, L.topC, [E.x, E.y, E.z], null, 11, 7, lo, null, 3);
       sw([E, E.clone().lerp(W, 0.6), W], [0.05 * s * puf, 0.054 * s * puf, 0.05 * s * puf], L.topC, lo, 3, 12);
       var dr = new T.Vector3().subVectors(W, E).normalize(), q0 = new T.Quaternion().setFromUnitVectors(V(0, 0, 1), dr);
-      P.add(new T.TorusGeometry(0.042 * s * puf, 0.019 * s, 10, 22), T2, [W.x, W.y, W.z], q0, null, lo, 3);                  // そで口
+      P.add(new T.TorusGeometry(0.042 * s * puf, (wa ? 0.011 : 0.019) * s, 10, 22), wa ? mixc(L.topC, '#ffffff', 0.35) : T2, [W.x, W.y, W.z], q0, null, lo, 3);                  // そで口
+      if (wa) {                                                                    // たもと: ひじから手首に さがる 袖(手は 出ている)
+        var tl = (hakama ? 0.13 : 0.2) * s, tg = new T.SphereGeometry(1, 14, 10), tp = tg.attributes.position;
+        for (j = 0; j < tp.count; j++) { var u = tp.getX(j), v2 = tp.getY(j), w3 = tp.getZ(j), pw = function (q) { return (q < 0 ? -1 : 1) * Math.pow(Math.abs(q), 0.55); }; tp.setXYZ(j, u * 0.034 * s, pw(v2) * tl * 0.5, pw(w3) * 0.07 * s); }
+        tg.computeVertexNormals(); P.add(tg, L.topC, [lerpN(E.x, W.x, 0.6), lerpN(E.y, W.y, 0.6) - tl * 0.42, lerpN(E.z, W.z, 0.6)], null, null, lo, 3);
+        [[0.62, 0.012], [0.85, -0.018]].forEach(function (q, n) { ball(0.018 * s, n ? (L.obiC || '#e6b04a') : T2, [lerpN(E.x, W.x, 0.6) + sd * 0.031 * s, lerpN(E.y, W.y, 0.6) - tl * q[0], lerpN(E.z, W.z, 0.6) + q[1] * s], [0.4, 1, 1], 8, 6, lo, null, 3); });
+      }
       ball(0.042 * s, skin, [W.x + sd * 0.004, W.y - 0.036 * s, W.z + 0.006], [0.86, 1.05, 0.8], 12, 8, lo, null, 2);         // 丸い手
       ball(0.017 * s, skin, [W.x - sd * 0.026 * s, W.y - 0.024 * s, W.z + 0.024 * s], [1, 1.3, 1], 8, 6, lo, null, 2);
     });

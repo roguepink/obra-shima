@@ -9,7 +9,7 @@
        きらめきは ゆっくり・ランダム・波のように(1つの点の群れ)。色は 金・白・海の青・ほんの少し ROGUE PINK。安い原色は使わない。
    ・重さ: 形は 材料ごとに1つにまとめる・影なし・ライト(PointLight)は足さない・光は全部「点」。
        見ている人から遠い(浜みち・会場 250m・細かい物 125m)と丸ごと描かない。スマホの軽い版(KARUI)は 竹あかり・星砂・光の流れを半分に。
-   ・歩く: 観覧デッキは 海の上に床(walk/ground)。屋台・ベンチ・杭・たき火・ロープは通れない。落ちない(ふちの外は海のまま歩けない)。
+   ・歩く: 観覧デッキは 海の上に床(walk/ground)。屋台・ベンチ・杭・たき火・ロープは通れない。砂がわは 広い段(buildDan)で どこからでも デッキへ 上がれる。落ちない(ふちの外は海のまま歩けない)。
    座標: データは x=東・y=北。three.js では (x, 高さ, -y)。古い iPhone でも動くよう、新しい書き方(=> や let など)は使わない。
    試し: ?hamabe=0 を付けると この部品は何も作らない(重さの比べ用)。 */
 (function () {
@@ -322,6 +322,7 @@
       var bx = q.x + q.nx * off, by = q.y + q.ny * off, bz = hT(bx, by), tries = 0;
       while (bz < 0.55 && tries++ < 3) { off *= 0.85; bx = q.x + q.nx * off; by = q.y + q.ny * off; bz = hT(bx, by); }
       if (bz < 0.55 || dodged(bx, by, 0.4) || Math.abs(off) < 2.9) continue;
+      if (off < 0 && bx > 12.5 && bx < 72) continue;                       // 2026-12-26 デッキの前(砂がわの段の前)には 立てない: どこからでも 上がれるように
       var h = lerp(bh[0], bh[1], R()), v = nb % 3;
       bamboo(G.pb, G.pgd, bx, by, bz - 0.02, h, br, v); BAML.push([bx, by]);
       bulb(LY.path, bx, by, bz + h + 0.06, [1.0, 0.72, 0.36], 0.34, 0, 0);
@@ -378,7 +379,7 @@
     var SS = C['星砂'], nS = SS['数'] * (KARUI ? 0.5 : 1), put = 0, tr2 = 0;
     while (put < nS && tr2++ < nS * 6) {
       var ss2 = R() * len, w = at(ss2), o2 = (R() + R() - 1) * (SS['はば'] + 3), sx = w.x + w.nx * o2, sy = w.y + w.ny * o2, sz2 = hT(sx, sy);
-      if (sz2 < 0.5 || sz2 > 2.3 || inDeck(sx, sy)) continue;
+      if (sz2 < 0.5 || sz2 > 2.3 || inDeck(sx, sy) || inDan(sx, sy)) continue;
       var u = R(), cs = u < 0.5 ? C0.white : (u < 0.78 ? C0.gold : (u < 0.94 ? C0.sea : C0.pink));
       bulb(LY.detail, sx, sy, sz2 + 0.03 + R() * 0.06, cs, 0.035 + R() * 0.05, 8, 0); put++;
     }
@@ -535,14 +536,17 @@
     return c;
   }
   function inDeck(x, y) { return !!DECK && x > DECK.bb[0] && x < DECK.bb[2] && y > DECK.bb[1] && y < DECK.bb[3] && inPoly(DECK.P, x, y); }
+  var DAN = null;              // 砂がわの 広い段 { P: 形, z: 高さ, bb }(2026-12-26 ノブさん「どこからでも登れるように 段を1つ」)
+  function inDan(x, y) { return !!DAN && x > DAN.bb[0] && x < DAN.bb[2] && y > DAN.bb[1] && y < DAN.bb[3] && inPoly(DAN.P, x, y); }
   function walk(x, y) {
     if (!READY || x < -62 || x > 82 || y < -585 || y > -520) return null;
     if (blockedAt(x, y)) return false;
-    if (inDeck(x, y)) return true;
+    if (inDeck(x, y) || inDan(x, y)) return true;
     return null;
   }
   function ground(x, y) {
-    if (!READY || !DECK || !inDeck(x, y)) return null;
+    if (!READY || !DECK) return null;
+    if (!inDeck(x, y)) return inDan(x, y) ? Math.max(DAN.z, hT(x, y) + 0.05) : null;
     if (STAGE && Math.hypot(x - STAGE.x, y - STAGE.y) < STAGE.r) return DECK_Z + STAGE.h;
     return Math.max(DECK_Z, hT(x, y) + 0.05);
   }
@@ -558,6 +562,11 @@
     var D = CFG['会場']['デッキ'], P = D['点'], n = P.length, zt = DECK_Z, i, k;
     var bb = [1e9, 1e9, -1e9, -1e9]; P.forEach(function (p) { bb[0] = Math.min(bb[0], p[0]); bb[1] = Math.min(bb[1], p[1]); bb[2] = Math.max(bb[2], p[0]); bb[3] = Math.max(bb[3], p[1]); });
     DECK = { P: P, bb: bb };
+    if (D['段']) {               // 砂がわの段の 形(絵は buildDan)。砂の灯りなどが 段の下に もぐらないよう 先に決める
+      var dP = D['段']['外'].concat(D['段']['内'].slice().reverse()), db = [1e9, 1e9, -1e9, -1e9];
+      dP.forEach(function (p) { db[0] = Math.min(db[0], p[0]); db[1] = Math.min(db[1], p[1]); db[2] = Math.max(db[2], p[0]); db[3] = Math.max(db[3], p[1]); });
+      DAN = { P: dP, z: D['段']['高さ'], bb: db };
+    }
     // 床板(東西にのびる板。目地=板のすきま・つぎ目・1枚ごとに色をかえる。したに 暗い下地)
     var y0 = bb[1], pc = 0, baseC = [0.07, 0.05, 0.04];
     for (var yy = y0; yy < bb[3] - 0.01; yy += 0.9) {
@@ -609,14 +618,6 @@
         strand(LY.venue, catenary([pp[0], pp[1], rz + 1.22], [rp[0], rp[1], rz + 1.22], 0.16, 6), 0.32, function (d, n) { return n % 4 === 0 ? C0.white : (n % 7 === 0 ? C0.sea : C0.gold); }, 0.1, 8, i * 2);      // 手すりの 光のひも(またたく)
       }
     }
-    // 北のふち(砂がわ)の 階段(見た目だけ。歩くのは どこからでも のぼれる)
-    D['階段のx'].forEach(function (sx) {
-      var ys = null;
-      for (var yv = bb[3]; yv > bb[1]; yv -= 0.2) { var xs = polyXs(P, yv); for (var q = 0; q + 1 < xs.length; q += 2) if (sx > xs[q] && sx < xs[q + 1]) ys = yv; if (ys !== null) break; }
-      if (ys === null) return;
-      var zs = Math.min(hT(sx, ys + 0.9), zt - 0.3);
-      G.vw.box(sx, ys + 0.55, zs - 0.3, 2.8, 0.9, (zt + zs) / 2 - (zs - 0.3), 0, C0.drift);
-    });
     // ベンチ
     var by = D['ベンチのy'], bxr = D['ベンチのx'], blen = D['ベンチの長さ'], bgap = D['ベンチの間'];
     by.forEach(function (yb, r) {
@@ -1113,10 +1114,45 @@
     });
   }
 
+  // 砂がわの 広い木の段(2026-12-26)。砂 → 段 → デッキ と 2歩で どこからでも 上がれる。前のふちの下に 足もとの灯り
+  function buildDan(G) {
+    var D = CFG['会場']['デッキ']['段']; if (!D) return;
+    var A = D['内'], B = D['外'], n = A.length, z = D['高さ'], i, k, m;
+    function mix(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; }
+    for (i = 0; i + 1 < n; i++) {
+      var a0 = A[i], a1 = A[i + 1], b0 = B[i], b1 = B[i + 1], wid = (Math.hypot(b0[0] - a0[0], b0[1] - a0[1]) + Math.hypot(b1[0] - a1[0], b1[1] - a1[1])) / 2, L = Math.hypot(b1[0] - b0[0], b1[1] - b0[1]);
+      var rows = Math.max(3, Math.round(wid / 0.55)), cols = Math.max(2, Math.round(L / 3.4));
+      G.vw.quad([a0[0], a0[1], z - 0.045], [a1[0], a1[1], z - 0.045], [b1[0], b1[1], z - 0.045], [b0[0], b0[1], z - 0.045], [0.07, 0.05, 0.04], null, [0, 0, 1]);
+      for (k = 0; k < rows; k++) {
+        var f0 = (k + 0.03) / rows, f1 = (k + 0.97) / rows, sh = (k % 2) * 0.5;            // 板は ふちに そって のびる(1列ごとに つぎ目を ずらす)
+        for (m = -1; m < cols; m++) {
+          var t0 = clamp((m + sh) / cols, 0, 1), t1 = clamp((m + 1 + sh) / cols, 0, 1); if (t1 - t0 < 0.01) continue;
+          t0 += 0.004; t1 -= 0.004;
+          var q = [mix(mix(a0, a1, t0), mix(b0, b1, t0), f0), mix(mix(a0, a1, t1), mix(b0, b1, t1), f0), mix(mix(a0, a1, t1), mix(b0, b1, t1), f1), mix(mix(a0, a1, t0), mix(b0, b1, t0), f1)];
+          G.vw.quad([q[0][0], q[0][1], z], [q[1][0], q[1][1], z], [q[2][0], q[2][1], z], [q[3][0], q[3][1], z], jit(mixc(C0.drift, C0.oldw, 0.3 + R() * 0.4), 0.18), null, [0, 0, 1]);
+        }
+      }
+    }
+    // 前と 両わきの 板・ふちの あつい板・杭・足もとの灯り
+    var E = [A[0]].concat(B, [A[n - 1]]);
+    for (i = 0; i + 1 < E.length; i++) {
+      var p = E[i], e = E[i + 1], l = Math.hypot(e[0] - p[0], e[1] - p[1]), dx = (e[0] - p[0]) / l, dy = (e[1] - p[1]) / l, nx = -dy, ny = dx;     // 外向き(北)
+      G.vw.quad([p[0], p[1], z - 0.95], [e[0], e[1], z - 0.95], [e[0], e[1], z], [p[0], p[1], z], mulc(C0.oldw, 0.95), null, [nx, ny, 0]);
+      G.vw.box((p[0] + e[0]) / 2 + nx * 0.03, (p[1] + e[1]) / 2 + ny * 0.03, z - 0.1, l + 0.08, 0.26, 0.12, Math.atan2(dy, dx), mulc(C0.drift, 1.04));
+      var np = Math.max(1, Math.round(l / 2.2));
+      for (k = 0; k < np; k++) {
+        var t = (k + 0.5) / np, x = p[0] + (e[0] - p[0]) * t, y = p[1] + (e[1] - p[1]) * t, h = hT(x, y);
+        if (h < z - 0.12) bulb(LY.venue, x + nx * 0.14, y + ny * 0.14, Math.max(h + 0.06, z - 0.2), C0.gold, 0.2, 8, 0);
+        if (h < z - 0.9 && k % 2 === 0) G.vw.beam([x - nx * 0.2, y - ny * 0.2, h - 0.5], [x - nx * 0.2, y - ny * 0.2, z - 0.1], 0.13, 0.13, 6, jit(C0.darkw, 0.2));
+      }
+    }
+  }
+
   function buildRopes(G) {
     var Rp = CFG['会場']['ロープ'], ropeC = [0.82, 0.72, 0.52];
     ['南がわ', '北がわ'].forEach(function (key) {
-      var D = Rp[key], gaps = D['あき'], xs = [], x, k, i;
+      var D = Rp[key]; if (!D) return;      // 2026-12-26 南がわは なくした
+      var gaps = D['あき'], xs = [], x, k, i;
       for (x = D['x'][0]; x <= D['x'][1] + 0.01; x += 2.6) { var inG = false; for (k = 0; k < gaps.length; k++) if (x > gaps[k][0] - 0.01 && x < gaps[k][1] + 0.01) inG = true; if (!inG) xs.push(x); }
       for (k = 0; k < gaps.length; k++) { if (gaps[k][0] >= D['x'][0]) xs.push(gaps[k][0]); if (gaps[k][1] <= D['x'][1]) xs.push(gaps[k][1]); }
       xs.sort(function (a, b) { return a - b; });
@@ -1270,7 +1306,7 @@
     var gt = CFG['会場']['ゲート'], q1 = at(sAtX(gt['位置'][0])), gang = Math.atan2(q1.ty, q1.tx);
     gate(G, q1.x, q1.y, gang, gt['幅'], gt['高さ'], 'hanabi', false, 5.6, 0.7);
     FLAMEP = []; buildStage(G); buildStalls(G); buildSheets(G);
-    buildTentWc(G); buildFire(G); buildRopes(G); buildBargeBuoys(G);
+    buildTentWc(G); buildFire(G); buildRopes(G); buildDan(G); buildBargeBuoys(G);
     try { buildFlames(root); } catch (e) { console.error('たき火の炎', e); FLM = null; }
     if (ASOBI) {          // あそびの 形は ここで 同じ材料の形に 入れる(描く回数を ふやさない)
       try {
@@ -1460,7 +1496,7 @@
       var cx = x + cell / 2, cy = y + cell / 2, inVen = cx > 8 && cx < 74 && cy > -576 && cy < -522;
       if (!inVen && distToPath(cx, cy) > 11) continue;
       var h0 = hT(x, y), h1 = hT(x + cell, y), h2 = hT(x + cell, y + cell), h3 = hT(x, y + cell);
-      if (Math.min(h0, h1, h2, h3) < 0.42 || inDeck(cx, cy)) continue;
+      if (Math.min(h0, h1, h2, h3) < 0.42 || inDeck(cx, cy) || inDan(cx, cy)) continue;
       var f = 0.07;
       B.quadC([x, y, h0 + 0.035], [x + cell, y, h1 + 0.035], [x + cell, y + cell, h2 + 0.035], [x, y + cell, h3 + 0.035], mulc(warm, sandG(x, y) * f), mulc(warm, sandG(x + cell, y) * f), mulc(warm, sandG(x + cell, y + cell) * f), mulc(warm, sandG(x, y + cell) * f));
     }

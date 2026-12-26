@@ -2298,8 +2298,80 @@
     if (best) return best;
     return inFoot ? { z: null, ok: false, foot: true } : null;
   }
-  function walk(x, y, g) { var w = where(x, y, g); if (!w) return null; if (w.ok && blockStaff(x, y, w.z)) return false; return w.ok; }
-  function ground(x, y, g) { var w = where(x, y, g); if (!w || w.z === null) return null; return w.z; }
+  // ================= 階段の 行き先えらび(2026-12-26 ノブさん「階段を登ろうとした時に 2階・3階・屋上という いつものを出して、そこまで自動で」) =================
+  //   階段の口に 入ると 画面が出る(出た口で とじたら、いちど はなれるまで 出ない)。えらぶと 折り返し階段を 自動で 上り下りする。
+  //   歩いて上がりたい人は「じぶんで歩く」。とちゅうで「とまる」も できる。
+  var KD = { ui: null, ride: null, shown: false, zone: false, auto: false };
+  var KD_T = ['受付・ホワイトボード・デッキへ', '社員の机・会議・テラス', '休憩の部屋・ピンボール', '島を見わたす・伝言板'];
+  function kdFloor(pos) {               // 階段の口(階段の前と 上がりぶち)に いれば 階の番号
+    var q = inv(FR[0], pos.x, pos.y), C = CORE; if (q.a < C.a0 - 0.2 || q.a > C.a1 + 0.2 || q.b < C.b0 - 1.5 || q.b > C.b0 + 0.75) return null;
+    for (var i = 0; i < 4; i++) if (Math.abs(pos.g - Z[i]) < 0.6) return { i: i, on: q.b > C.b0 - 0.45 };
+    return null;
+  }
+  function kdUI() {
+    if (KD.ui) return KD.ui;
+    var st = el('style'); st.textContent = '#kdPanel{position:absolute;left:50%;transform:translateX(-50%);top:max(112px,calc(env(safe-area-inset-top) + 104px));width:min(92vw,340px);max-height:calc(100% - 130px);overflow:auto;z-index:31;background:rgba(32,22,14,.94);border:2px solid #c99a52;border-radius:16px;color:#f6ecd4;padding:10px 10px 12px;box-sizing:border-box}' +
+      '#kdPanel h3{margin:2px 6px 8px;font-size:16px;color:#f0d9a0}#kdPanel button{font-family:inherit}#kdPanel .fl{display:block;width:100%;text-align:left;margin:6px 0;padding:11px 14px;min-height:52px;border-radius:12px;border:1px solid #6a4a30;background:#3a2818;color:#f6ecd4;font-size:14px;box-sizing:border-box}' +
+      '#kdPanel .fl b{color:#f0d9a0;font-size:18px;margin-right:8px}#kdPanel .fl small{display:block;color:#d8c4a8;font-size:12.5px;margin-top:2px}#kdPanel .fl[disabled]{border-color:#f0d9a0;background:#5a4026;opacity:1}' +
+      '#kdPanel .x{display:block;width:100%;border:0;background:transparent;color:#d8c4a8;font-size:13.5px;text-decoration:underline;padding:10px 0 4px}' +
+      '#kdHud{position:absolute;left:50%;transform:translateX(-50%);top:max(64px,calc(env(safe-area-inset-top) + 56px));z-index:31;display:flex;align-items:center;gap:12px;background:rgba(32,22,14,.86);border:1px solid #c99a52;border-radius:999px;color:#f6ecd4;padding:6px 8px 6px 18px;font-size:15px;font-weight:700;white-space:nowrap}' +
+      '#kdHud button{border:0;border-radius:999px;background:#c99a52;color:#2a1a10;font-weight:700;font-size:14px;min-height:40px;padding:0 16px;font-family:inherit}#kdPanel[hidden],#kdHud[hidden]{display:none}body.photo #kdPanel{display:none}';
+    document.head.appendChild(st);
+    var p = el('div', 'kdPanel'), h = el('div', 'kdHud'), t = el('span'), b = el('button'); p.hidden = true; h.hidden = true; b.type = 'button'; b.textContent = 'とまる'; b.onclick = function () { kdStop(false); };
+    h.appendChild(t); h.appendChild(b); document.body.appendChild(p); document.body.appendChild(h);
+    KD.ui = { p: p, h: h, t: t }; return KD.ui;
+  }
+  function kdOpen(i) {
+    var u = kdUI(), k, h = '<h3>🪜 階段 ─ どこへ行きますか?</h3>';
+    for (k = 3; k >= 0; k--) h += '<button type="button" class="fl" data-i="' + k + '"' + (k === i ? ' disabled' : '') + '><b>' + (k === i ? '' : (k > i ? '▲ ' : '▼ ')) + FL[k].name + '</b>' + (k === i ? 'いまここ' : '') + '<small>' + KD_T[k] + '</small></button>';
+    u.p.innerHTML = h + '<button type="button" class="x">じぶんで歩く(とじる)</button>'; u.p.hidden = false; KD.shown = true; KD.at = i;
+    u.p.querySelector('.x').onclick = function () { u.p.hidden = true; };
+    Array.prototype.forEach.call(u.p.querySelectorAll('.fl'), function (b) { b.onclick = function () { kdGo(+b.getAttribute('data-i')); }; });
+  }
+  function kdGo(to) {
+    var pos = H.getPos(), z = kdFloor(pos); if (!z || KD.ride || z.i === to) return;
+    var C = CORE, b1 = C.b0 + 0.15, bl = b1 + C.run, ar = 0.72, al = -0.72, i = z.i, up = to > i, L = [], q = inv(FR[0], pos.x, pos.y);
+    function pt(a, b, zz) { L.push([a, b, zz]); }
+    pt(q.a, q.b, Z[i]);
+    while (i !== to) {                  // 上り: 右の段 → 奥の踊り場 → 左の段。下りは その逆
+      var A = up ? ar : al, B = up ? al : ar, zm = up ? Z[i] + FH / 2 : Z[i] - FH / 2, ze = up ? Z[i] + FH : Z[i] - FH;
+      pt(A, b1 - 0.1, Z[i]); pt(A, b1, Z[i]); pt(A, bl, zm); pt(A, bl + 0.75, zm); pt(B, bl + 0.75, zm); pt(B, bl, zm); pt(B, b1, ze); pt(B, b1 - 0.1, ze);
+      i += up ? 1 : -1;
+    }
+    pt(al, C.b0 - 0.7, Z[to]);          // 階段の口から 1歩 出た所まで(屋上は 小屋の戸の外)
+    var S2 = [0], k; for (k = 1; k < L.length; k++) S2.push(S2[k - 1] + Math.hypot(L[k][0] - L[k - 1][0], L[k][1] - L[k - 1][1]));
+    KD.ride = { L: L, S: S2, s: 0, v: 0, end: S2[S2.length - 1], to: to, g: pos.g };
+    var u = kdUI(); u.p.hidden = true; u.t.textContent = (up ? '▲ ' : '▼ ') + FL[to].name + 'へ'; u.h.hidden = false; closeSheet(); endTalk();
+  }
+  function kdAt(r, s) {
+    var S2 = r.S, k = 1; s = clamp(s, 0, r.end); while (k < S2.length - 1 && S2[k] < s) k++;
+    var d = S2[k] - S2[k - 1], t = d > 1e-6 ? (s - S2[k - 1]) / d : 1, a = r.L[k - 1], b = r.L[k];
+    return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+  }
+  function kdStop(done) {
+    var r = KD.ride; if (!r) return; KD.ride = null; KD.shown = true; kdUI().h.hidden = true;
+    if (H.hint) H.hint(done ? FL[r.to].name + ' ・ ' + KD_T[r.to] : 'とまりました。じぶんで 歩けます');
+  }
+  function kdTick(dt, pos, walkV) {
+    var r = KD.ride;
+    if (r) {
+      if (!walkV) { KD.ride = null; kdUI().h.hidden = true; return; }
+      r.v = Math.min(3.4, r.v + dt * 5, Math.sqrt(2 * 4 * (r.end - r.s)) + 0.4); r.s = Math.min(r.end, r.s + r.v * dt);
+      var q = kdAt(r, r.s), n = kdAt(r, r.s + 0.75), p = P(FR[0], q[0], q[1], 0), m = P(FR[0], n[0], n[1], 0), dx = m[0] - p[0], dy = m[1] - p[1];
+      if (r.to < 3 && r.end - r.s < 0.9) { m = P(FR[0], q[0] + 1, q[1] - 0.75, 0); dx = m[0] - p[0]; dy = m[1] - p[1]; }      // 着く前に 部屋の中のほうを向く(壁の前で 止まらない)
+      r.g = q[2]; H.setPos(p[0], p[1], q[2]);
+      if (H.look && Math.hypot(dx, dy) > 0.12) H.look(pos.yaw + wrapA(Math.atan2(-dx, dy) - pos.yaw) * Math.min(1, dt * 6), 0);
+      if (r.s >= r.end - 1e-3) kdStop(true);
+      return;
+    }
+    var z = walkV ? kdFloor(pos) : null, u = KD.ui, busy = TALK || OV || document.getElementById('ksSheet') || document.body.classList.contains('photo') || document.body.classList.contains('hito-talk');
+    if (!z) { KD.shown = false; if (u && !u.p.hidden) u.p.hidden = true; return; }      // はなれた → とじる・つぎは また出す
+    if (u && !u.p.hidden && KD.at !== z.i) { u.p.hidden = true; }
+    if (z.on && !KD.shown && !busy) kdOpen(z.i);
+  }
+
+  function walk(x, y, g) { if (KD.ride) return false; var w = where(x, y, g); if (!w) return null; if (w.ok && blockStaff(x, y, w.z)) return false; return w.ok; }
+  function ground(x, y, g) { if (KD.ride) return KD.ride.g; var w = where(x, y, g); if (!w || w.z === null) return null; return w.z; }
   function blockStaff(x, y, z) {
     var cur = H.getPos ? H.getPos() : null;
     for (var i = 0; i < STAFF.length; i++) { var p = STAFF[i]; if (!p.root.visible || p.path || Math.abs(p.z - z) > 1.2) continue; var d = Math.hypot(x - p.x, y - p.y); if (d < 0.36 && (!cur || d < Math.hypot(cur.x - p.x, cur.y - p.y) - 0.001)) return true; }
@@ -2373,6 +2445,7 @@
     boardT += dt; if (boardT > 60) { boardT = 0; drawBoard(); }
     // 話す・ボタン
     if (TALK && (!walkV || Math.hypot(pos.x - TALK.x, pos.y - TALK.y) > 5)) endTalk();
+    kdTick(dt, pos, walkV);
     chooseAct(pos, walkV, nearPin, dp);
   }
   function updStaff(p, dt, tt, pos, farAway) {
@@ -2428,10 +2501,11 @@
   function chooseAct(pos, walkV, nearPin, dp) {
     if (!UI) return;
     var mn = document.getElementById('menu'), it = document.getElementById('intro'), kb = document.getElementById('kojiBtn'), hb = document.getElementById('hitoBtn');
-    var blocked = !walkV || TALK || OV || document.getElementById('ksSheet') || document.body.classList.contains('photo') || document.body.classList.contains('hito-talk') || document.body.classList.contains('koji-talk') || (mn && !mn.hidden) || (it && !it.hidden);
+    var blocked = !walkV || TALK || OV || KD.ride || (KD.ui && !KD.ui.p.hidden) || document.getElementById('ksSheet') || document.body.classList.contains('photo') || document.body.classList.contains('hito-talk') || document.body.classList.contains('koji-talk') || (mn && !mn.hidden) || (it && !it.hidden);
     var best = null;
     function cand(d, label, go, cls) { if (!best || d < best.d) best = { d: d, label: label, go: go, cls: cls || '' }; }
     if (!blocked) {
+      var kz = kdFloor(pos); if (kz) cand(0.6, '🪜 階段で ほかの階へ', function () { kdOpen(kz.i); });
       if (nearPin) cand(dp - 1.5, '▶ 遊ぶ', openPinball, 'play');
       if (Math.abs(pos.g - Z[0]) < 1.2) {
         var m = MSG.front ? Math.hypot(pos.x - MSG.front[0], pos.y - MSG.front[1]) : 99; if (m < 3.2) cand(m, '✏️ 伝言板を見る・書く', msgSheet);
@@ -2471,6 +2545,7 @@
     goto: function (fi, a, b, lv, yawDeg, pitch) { var p = P(FR[fi], a, b, 0); __obra.at(p[0], p[1], (yawDeg || 0) * Math.PI / 180, pitch || 0, Z[lv]); return p; },
     face: function (fi, da, db) { return -dirYaw(FR[fi], da, db) + Math.PI; },
     pinball: openPinball, closePinball: closePinball, record: recordScore, scores: function () { return scoreTop(3); }, act: function () { return ACT ? ACT.label : null; },
+    kaidan: function () { return { open: !!(KD.ui && !KD.ui.p.hidden), ride: KD.ride ? KD.ride.to : null }; }, kaidanGo: kdGo,
     boardSheet: boardSheet, msgSheet: msgSheet, closeSheet: closeSheet, talk: function (id) { STAFF.forEach(function (p) { if (p.id === id) startTalk(p); }); }, talking: function () { return TALK ? TALK.id : null; },
     noTree: noTree, decor: function () { return DECOR.list; }, frames: function () { return FR; },
     putAt: function (id, sid) { if (!SP[sid]) return false; STAFF.forEach(function (p) { if (p.id === id) { p.root.visible = true; placeAt(p, spotPos(sid)); p.spot = sid; } }); return true; }
