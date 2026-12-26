@@ -206,10 +206,12 @@
   function ask(again) {
     if (!UI) return;
     var live = A.fw.live(), s = UI.sel, i, SC = (window.OBRA_HANABI && OBRA_HANABI.scenes) || [];
-    if (!s.options.length) {
+    var key = SC.map(function (q) { return q.name; }).join();
+    if (!s.options.length || UI.selKey !== key) {          // 年末年始に 入る・終わると 景の 一覧が 変わるので 作りなおす
+      UI.selKey = key; while (s.firstChild) s.removeChild(s.firstChild);
       var add = function (v, t) { var o = document.createElement('option'); o.value = v; o.textContent = t; s.appendChild(o); };
-      add('all', 'はじめから ぜんぶ(20分)'); add('fin', 'グランドフィナーレと 三尺玉');
-      for (i = 0; i < SC.length && i < 20; i++) add(String(i + 1), '第' + (i + 1) + '景「' + (SC[i].name || SC[i][1] || '') + '」');
+      add('all', 'はじめから ぜんぶ(' + (SC.length > 10 ? 20 : 10) + '分)'); add('fin', 'グランドフィナーレと 三尺玉');
+      for (i = 0; i < SC.length && i < 20; i++) add(String(i + 1), SC[i].label || '第' + (i + 1) + '景「' + (SC[i].name || SC[i][1] || '') + '」');
     }
     s.style.display = live ? 'none' : '';
     UI.p.textContent = live ? 'いま「みんなの花火」が 上がっています。花火だけを 画面いっぱいに 映します。' : (again ? 'つぎは どれを 見ますか?' : 'ふかふかの ソファに すわって、花火だけを 画面いっぱいに 映します。');
@@ -241,12 +243,12 @@
   // 画角: いま 光っている玉と、これから 6秒の 玉の ひろがりを ぜんぶ 入れる。ひろげるのは 早め・せばめるのは ゆっくり
   //   縦の画面では、玉の 開く場所だけを 横に よせて 縦に のばす(花火の形は そのまま)= 画面いっぱいに 大きく
   var YO = [1, 1];
-  function yose(asp) { var k = clamp((1.5 - asp) / 1.04, 0, 1); YO[0] = 1 - 0.62 * k; YO[1] = 1 + 0.75 * k; }
+  function yose(asp) { var k = clamp((1.5 - asp) / 1.04, 0, 1); YO[0] = 1 - 0.62 * k; YO[1] = 1 + (window.OBRA_DEJI && OBRA_DEJI.toki(Date.now()) ? 1.3 : 0.75) * k; }          // 年末年始は 大玉なので もっと 縦に つむ
   function want(T) {
     var C = A.fw.chunks(), r = null, i, j; if (!C) return null;
     for (i = 0; i < C.length; i++) { var bx = C[i].bx; if (!bx) continue; for (j = 0; j < bx.length; j++) {
       var q = bx[j]; if (q.t1 < T || q.t0 > T + 6) continue;
-      var X = 40 + (q.cx - 40) * YO[0], L = 40 + (q.lx - 40) * YO[0], Z = q.cz * YO[1], a = Math.min(X + q.x0, L), b = Math.max(X + q.x1, L), c = Math.min(Z + q.z0, 0), d = Z + q.z1;
+      var X = 40 + (q.cx - 40) * YO[0], L = 40 + (q.lx - 40) * YO[0], Z = q.cz * YO[1], a = Math.min(X + q.x0, L), b = Math.max(X + q.x1, L), c = Math.min(Z + q.z0, 0), d = Z + q.z1 * (q.yo ? YO[1] : 1);
       if (!r) r = [a, b, c, d]; else { if (a < r[0]) r[0] = a; if (b > r[1]) r[1] = b; if (c < r[2]) r[2] = c; if (d > r[3]) r[3] = d; }
     } }
     return r;
@@ -271,7 +273,7 @@
         var hw = Math.max(30, (f[1] - f[0]) / 2) * 1.05 + 2, hh = Math.max(30, (f[3] - f[2]) / 2) * 1.05 + 2, tn = Math.tan(CAM.fov * Math.PI / 360), D = Math.max(hh / tn, hw / (tn * asp)) + 45;
         CAM.aspect = asp; CAM.updateProjectionMatrix(); CAM.position.set((f[0] + f[1]) / 2, (f[2] + f[3]) / 2, 718 - D); CAM.lookAt(CAM.position.x, CAM.position.y, 718);
         keep = [U.uScale.value, U.uMinPx.value, U.uMaxPx.value, U.uFogN.value, U.uFogF.value, U.uYose.value.x, U.uYose.value.y];
-        U.uScale.value = v2.y / (2 * tn) * 1.2; U.uMinPx.value = 2 * pr; U.uMaxPx.value = 14 * pr; U.uFogN.value = 1e5; U.uFogF.value = 2e5; U.uYose.value.set(YO[0], YO[1]);
+        U.uScale.value = v2.y / (2 * tn) * 1.2; U.uMinPx.value = 2 * pr; U.uMaxPx.value = (window.OBRA_DEJI && OBRA_DEJI.toki(Date.now()) ? 20 : 14) * pr; U.uFogN.value = 1e5; U.uFogF.value = 2e5; U.uYose.value.set(YO[0], YO[1]);
         R.render(A.fw.root(), CAM);
       } else R.clear();
     } catch (e) { ok = false; console.error('花火だけの画面', e); }

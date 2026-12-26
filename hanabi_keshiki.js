@@ -48,6 +48,7 @@
 
   // ================= 筋書き =================
   function gen(seed, dur, kind, xmas, X) {
+    var toki = X.toki || '', DJ = toki && window.OBRA_DEJI ? window.OBRA_DEJI : null, KL = DJ ? DJ.kei(toki) : SCENES;          // 2026-12-26 年末年始(hanabi_dejitaru.js): 10分・ぜんぶ スターマインの 10幕
     var r = X.mulberry(seed), F = X.CFG['花火'], pl = F['打ち上げ場所'], lerp = X.lerp, clamp = X.clamp, out = [];
     var X0 = pl['ひらく場所のx'][0], X1 = pl['ひらく場所のx'][1], SX = pl['台船'][0], SY = pl['台船'][1], LZ = pl['高さ'], LW = pl['はば'];
     var NG = F['ナイアガラ'] || { 'x': [19, 61], 'y': -695.2, '高さ': 5.6 };
@@ -67,7 +68,7 @@
       var lx = clamp(lerp(SX, cx, 0.5) + (r() - 0.5) * 6, SX + LW[0], SX + LW[1]);
       var c = o.c || ['kin', 'shiro'], sh = {
         x2: 1, tb: tb, rise: 2.1 + cz / 100 * 1.1, lx: lx, ly: SY + (r() - 0.5) * 2, lz: LZ, cx: cx, cy: cy, cz: cz, type: ty, sz: s, big: o.big || 1,
-        c1: C(c[0]), c2: C(c[1] || c[0]), seed: Math.floor(r() * 1e6), nobori: !!o.nobori, o: o.o || null, snd: o.snd || SND[ty] || 'mid', sty: STY[ty] || ty
+        c1: C(c[0]), c2: C(c[1] || c[0]), seed: Math.floor(r() * 1e6), nobori: !!o.nobori, futo: o.futo || 0, span: o.span || 0, o: o.o || null, snd: o.snd || SND[ty] || 'mid', sty: STY[ty] || ty
       };
       if (o.ch) { sh.c3 = C(o.ch[0]); sh.tc = o.ch[1] || 1.3; }
       out.push(sh); return sh;
@@ -76,10 +77,20 @@
     function G(tb, ty, o) {
       o = o || {};
       var c = o.c || ['kin', 'shiro'], lx = o.x != null ? o.x : SX + lerp(LW[0] + 3, LW[1] - 3, o.u != null ? o.u : r());
-      var sh = { x2: 1, ground: 1, tb: tb, rise: 0, lx: lx, ly: SY, lz: LZ, cx: lx, cy: SY, cz: LZ, type: ty, sz: o.s != null ? o.s : 0.5, big: 1,
+      var sh = { x2: 1, ground: 1, tb: tb, rise: 0, lx: lx, ly: SY, lz: LZ, cx: lx, cy: SY, cz: LZ, type: ty, sz: o.s != null ? o.s : 0.5, big: o.big || 1, futo: o.futo || 0,
         c1: C(c[0]), c2: C(c[1] || c[0]), seed: Math.floor(r() * 1e6), o: o.o || {}, span: o.span || 0, snd: o.snd || SND[ty] || 'none', sty: ty };
       if (ty === 'suichu') { sh.cy = SY + 6.5 + r() * 3; sh.cz = 0.3; sh.sz = o.s != null ? o.s : 0.45; }
       if (ty === 'niagara') { sh.cx = (NG['x'][0] + NG['x'][1]) / 2; sh.cy = NG['y']; sh.cz = NG['高さ']; sh.sz = 0.3; sh.o.x0 = NG['x'][0]; sh.o.x1 = NG['x'][1]; }
+      out.push(sh); return sh;
+    }
+    // 絵の玉(hanabi_dejitaru.js)。o.g = 船から じかに(のぼる玉なし)
+    function D(tb, k, o) {
+      var g = !!o.g, cx = o.x != null ? o.x : (g || o.u == null ? SX : xAt(o.u)), h = o.h || LZ, R0 = o.R || 40, KR = o.K || 1, w = k === 'ryu' ? (36 + (o.S || 1) * 7) * KR : k === 'tsuru' ? 58 * Math.max(1, R0 / 1.8) : k === 'nuno' ? R0 * 1.15 : R0, ce = o.c || ['kin', 'shiro'], q = {}, m;
+      for (m in o) q[m] = o[m]; q.k = k;
+      var z0 = k === 'ryu' || k === 'hashira' || k === 'fuji' ? -4 : k === 'kane' ? -R0 * 1.4 : k === 'moji' ? -R0 * 0.8 : k === 'tsuru' ? -9 * Math.max(1.5, R0) : k === 'taki' ? 2 - h : k === 'houou' ? 4 - h : k === 'nuno' ? -R0 * 0.8 : -R0, z1 = k === 'ryu' ? 104 * KR * (o.hk || 1) + (o.S || 1) * 6 * KR : k === 'taki' ? 3 : k === 'houou' ? R0 * 0.85 : k === 'hashira' ? 54 * KR : k === 'fuji' ? R0 : k === 'kane' ? 6 : k === 'moji' ? R0 * 0.8 : k === 'tsuru' ? 10 * Math.max(1.6, R0) : k === 'nuno' ? R0 * 0.8 : R0;
+      if (o.ex === 2 && k !== 'ryu') { w += R0 > 95 ? 26 : R0 > 70 ? 14 : 9; z1 += R0 > 95 ? 14 : 7; }
+      var sh = { x2: 1, tb: tb, rise: g ? 0 : 2.1 + h / 100 * 1.1, ground: g ? 1 : 0, lx: g ? cx : clamp(lerp(SX, cx, 0.5), SX + LW[0], SX + LW[1]), ly: SY, lz: LZ, cx: cx, cy: o.y || -728, cz: k === 'ryu' ? LZ - 2 : h, type: 'dj', sz: clamp(R0 / 45, 0.4, 1), big: 1,
+        c1: C(ce[0]), c2: C(ce[1] || ce[0]), seed: Math.floor(r() * 1e6), o: q, snd: o.snd || 'big', sty: 'きく', span: Math.max(0, (o.life || 8) - 5), hiro: { life: o.life || 8, x0: -w, x1: w, z0: z0, z1: z1, yo: k === 'ryu' ? 1 : 0 } };
       out.push(sh); return sh;
     }
     function rr(a, b) { return lerp(a, b, r()); }
@@ -323,7 +334,12 @@
 
     // どの景を 流すか: 20分なら 全部(順番どおり)。短い花火大会は はじまり+いくつか+永遠へ(毎回 ちがう 組み合わせ)
     var n = Math.max(3, Math.round(dur / 60)), idx = [], i;
-    if (n >= SCENES.length) { for (i = 0; i < SCENES.length; i++) idx.push(i); }
+    var ST = DJ ? DJ.star({ P: P, G: G, D: D, rr: rr, pick: pick, sweep: sweep, toki: toki, nen: X.nen }) : {};
+    if (n >= KL.length) { for (i = 0; i < KL.length; i++) idx.push(i); }
+    else if (DJ) {          // 短い花火大会: 幕を いくつか えらぶ(さいごは かならず グランドフィナーレ)。お正月 0:00 は「ゆく年 くる年」から
+      var ix = function (k) { for (var q = 0; q < KL.length; q++) if (KL[q].key === k) return q; return 0; }, sm = ['mangekyo', 'ryu', 'hana', 'taki', 'ginga', 'hinotori', 'taiko']; shuf(sm);
+      idx = (kind === 'special' ? ['yukutoshi', 'ryu', 'mangekyo', 'hinotori', 'ginga', 'taiko'] : ['maku'].concat(sm)).slice(0, n - 1).concat(['grand']).map(ix);
+    }
     else {
       var mid = []; for (i = 1; i < SCENES.length - 1; i++) mid.push(i);
       if (xmas || kind === 'special') { mid = [9, 10, 12].concat(mid.filter(function (q) { return [9, 10, 12].indexOf(q) < 0; })); var head = mid.slice(0, 3), rest = mid.slice(3); shuf(rest); mid = head.concat(rest); }
@@ -332,11 +348,12 @@
     }
     function shuf(a) { for (var k = a.length - 1; k > 0; k--) { var q = Math.floor(r() * (k + 1)), tmp = a[k]; a[k] = a[q]; a[q] = tmp; } }
     // 2026-12-20 ノブさん「20分のあとに30秒。20景の いちばん すごいやつを 全部まとめて、下も上も。最後に びっくりするぐらい 大きいのを1発(三尺玉)で 終わり」
-    var GF = dur >= 1230 ? dur - 50 : 0, main = GF || dur;
+    var GF = !DJ && dur >= 1230 ? dur - 50 : 0, main = GF || dur;
     var L = (main - 4) / idx.length, h = L / 2, scenes = [];
     idx.forEach(function (si, j) {
-      var sc = SCENES[si], t0 = 2.5 + j * L;
-      scenes.push({ t0: t0, t1: t0 + L, no: j + 1, name: sc.name, sub: sc.sub, key: sc.key });
+      var sc = KL[si], t0 = 2.5 + j * L;
+      scenes.push({ t0: t0, t1: t0 + L, no: j + 1, name: sc.name, sub: sc.sub, key: sc.key, label: sc.label, star: sc.star, fin: sc.fin });
+      if (ST[sc.key]) { ST[sc.key](t0, L); return; }
       var f = B[sc.key]; if (!f) return;
       f[0](t0, h); f[1](t0 + h, h);
       fill(t0 + 0.5, t0 + h, 4.2, false); fill(t0 + h, t0 + L - 2.5, 1.9, true);
@@ -395,15 +412,19 @@
 
   // ================= 光の粒 =================
   function emit(B, sh, karui, X) {
-    var R = X.mulberry(sh.seed), kk = karui ? 0.6 : 1, tq = karui ? 0.65 : 1, sz = sh.sz || 0.7, SZ = 1.35 * (0.45 + 0.55 * sz) * (sh.big || 1), nm = 0.75 + 0.35 * sz;
+    var R = X.mulberry(sh.seed), kk = karui ? 0.6 : 1, tq = karui ? 0.65 : 1, sz = sh.sz || 0.7, SZ = 1.35 * (0.45 + 0.55 * sz) * (sh.big || 1), nm = 0.75 + 0.35 * sz, ft = sh.futo || 1, lk = 1;          // futo: 大玉(年末年始)の 星の 太さ。数も 長さも ふやす
     var px = sh.cx, py = sh.cz, pz = -sh.cy, tb = sh.tb, c1 = sh.c1, c2 = sh.c2 || sh.c1, EC = sh.c3 ? [sh.c3[0], sh.c3[1], sh.c3[2], sh.tc || 1.3] : Z4;
     var i, q, n, d, sp, ph = R() * 6.2832, o = sh.o || {}, cc, life, ty = sh.type, PI = Math.PI;
     var GOLD = [1.0, 0.62, 0.22], WHITE = [1.0, 0.95, 0.86];
+    if (sh.futo) { nm *= clamp1(0.72 + 0.3 * (sh.big || 1)); if (/^(botan|kiku|yae|kamuro|yanagi|yashi|himawari|dosei|heart|cho|hoshi|wa|kurage)$/.test(ty)) lk = 1.4; }
+    var KB = sh.futo ? 3 : 2, VB = sh.futo ? 0.62 : 1, TB = sh.futo ? 1.35 : 1, CB = Math.pow(ft, -0.75);          // 大玉: ゆっくり 大きく 開いて、長い 光の 線を ひく(kd 3)。太い分 明るさを おさえて 色を のこす
+    function clamp1(v) { return Math.max(1, Math.min(1.7, v)); }
     function A(x, y, z, vx, vy, vz, t, lf, kd, lag, c, size, e) {
+      if (kd > 1.5 && kd < 13.5) { size *= ft; lf *= lk; if (sh.futo) c = [c[0] * CB, c[1] * CB, c[2] * CB]; } else if (kd < 1.5) size *= Math.min(2.4, ft);
       B.pos.push(x, y, z); B.v.push(vx, vy, vz); B.a.push(t, lf, kd, lag || 0); B.c.push(c[0], c[1], c[2], size);
       if (B.e) { e = e || Z4; B.e.push(e[0], e[1], e[2], e[3]); }
     }
-    function TL(x, y, z, t, kd, vx, vy, vz, lf, c, size, nT, step, e) { nT = Math.max(1, Math.round(nT * tq)); for (var k = 0; k < nT; k++) A(x, y, z, vx, vy, vz, t, lf, kd, k * step, c, size * (1 - 0.72 * k / Math.max(1, nT)), e); }
+    function TL(x, y, z, t, kd, vx, vy, vz, lf, c, size, nT, step, e) { nT = Math.max(1, Math.round(nT * tq)); for (var k = 0; k < nT; k++) A(x, y, z, vx, vy, vz, t, lf, kd, k * step * (sh.futo && kd === 3 ? 1 + k * 0.05 : 1), c, size * (1 - 0.72 * k / Math.max(1, nT)), e); }
     function tails(kd, vx, vy, vz, lf, c, size, nT, step, e) { TL(px, py, pz, tb, kd, vx, vy, vz, lf, c, size, nT, step, e); }
     function sph(k, m, p) { var y = 1 - 2 * (k + 0.5) / m, rr = Math.sqrt(Math.max(0, 1 - y * y)), th = k * 2.399963 + p; return [rr * Math.cos(th), y, rr * Math.sin(th)]; }
     function jd(v, a) { var x = v[0] + (R() - 0.5) * a, y = v[1] + (R() - 0.5) * a, z = v[2] + (R() - 0.5) * a, l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l]; }
@@ -426,13 +447,14 @@
     // 開いた瞬間、まわりの 煙が 照らされて ぼうっと 光る(本物の 花火の 空気感)
     if (!sh.ground || ty === 'suichu') { var gc = [c1[0] * 0.7 + 0.3, c1[1] * 0.7 + 0.3, c1[2] * 0.7 + 0.3], gpz = ty === 'suichu' ? [sh.cx, 1.2, -sh.cy] : [px, py, pz]; A(gpz[0], gpz[1], gpz[2], 0, 0, 0, tb, ty === 'rai' ? 1.2 : 3.0, 14, 0, ty === 'rai' ? [1, 1, 1] : gc, (ty === 'suichu' ? 7 : 15) * SZ * (ty === 'rai' ? 1.3 : 1)); }
     if (ty === 'botan') {
-      n = Math.round(150 * kk * nm); for (i = 0; i < n; i++) { d = jd(sph(i, n, ph), 0.05); sp = 62 * SZ * (0.93 + R() * 0.14); tails(2, d[0] * sp, d[1] * sp, d[2] * sp, 2.6 + R() * 0.5, R() < 0.8 ? c1 : c2, 1.5 + R() * 0.4, 6, 0.05, EC); }
+      n = Math.round(150 * kk * nm * (sh.futo ? 1.15 : 1)); if (sh.futo) for (i = 0; i < n * 0.45; i++) { d = jd(sph(i, n * 0.45, ph + 1), 0.05); sp = 36 * SZ * VB; tails(KB, d[0] * sp, d[1] * sp, d[2] * sp, 2.5 + R() * 0.4, c2, 1.5, 6, 0.05); }
+      for (i = 0; i < n; i++) { d = jd(sph(i, n, ph), 0.05); sp = 62 * SZ * VB * (0.93 + R() * 0.14); tails(KB, d[0] * sp, d[1] * sp, d[2] * sp, 2.6 + R() * 0.5, R() < 0.8 ? c1 : c2, 1.5 + R() * 0.4, 6, 0.05, EC); }
     } else if (ty === 'kiku') {
       var wabi = o.wabi;
-      n = Math.round(96 * kk * nm); for (i = 0; i < n; i++) { d = jd(sph(i, n, ph), 0.035); sp = 66 * SZ * (0.94 + R() * 0.1); tails(wabi ? 3 : 2, d[0] * sp, d[1] * sp, d[2] * sp, (wabi ? 3.8 : 3.2) + R() * 0.4, R() < 0.86 ? c1 : c2, wabi ? 1.3 : 1.7, wabi ? 16 : 12, 0.042, EC); }
+      n = Math.round(96 * kk * nm); for (i = 0; i < n; i++) { d = jd(sph(i, n, ph), 0.035); sp = 66 * SZ * VB * (0.94 + R() * 0.1); tails(wabi ? 3 : KB, d[0] * sp, d[1] * sp, d[2] * sp, (wabi ? 3.8 : 3.2) + R() * 0.4, R() < 0.86 ? c1 : c2, wabi ? 1.3 : 1.7, wabi ? 16 : Math.round(12 * TB), 0.042 * TB, EC); }
     } else if (ty === 'yae') {          // 八重芯: 外の 菊(色が 変わる)+ 中の 芯 + いちばん中の 芯
-      n = Math.round(104 * kk * nm); for (i = 0; i < n; i++) { d = jd(sph(i, n, ph), 0.03); sp = 66 * SZ * (0.95 + R() * 0.08); tails(2, d[0] * sp, d[1] * sp, d[2] * sp, 3.2 + R() * 0.3, c1, 1.7, 9, 0.045, EC); }
-      n = Math.round(66 * kk); for (i = 0; i < n; i++) { d = jd(sph(i, n, ph + 1), 0.04); sp = 40 * SZ * (0.95 + R() * 0.08); tails(2, d[0] * sp, d[1] * sp, d[2] * sp, 2.9 + R() * 0.3, c2, 1.4, 3, 0.04); }
+      n = Math.round(104 * kk * nm); for (i = 0; i < n; i++) { d = jd(sph(i, n, ph), 0.03); sp = 66 * SZ * VB * (0.95 + R() * 0.08); tails(KB, d[0] * sp, d[1] * sp, d[2] * sp, 3.2 + R() * 0.3, c1, 1.7, Math.round(9 * TB), 0.045 * TB, EC); }
+      n = Math.round(66 * kk); for (i = 0; i < n; i++) { d = jd(sph(i, n, ph + 1), 0.04); sp = 40 * SZ * VB * (0.95 + R() * 0.08); tails(KB, d[0] * sp, d[1] * sp, d[2] * sp, 2.9 + R() * 0.3, c2, 1.4, sh.futo ? 8 : 3, 0.04); }
       n = Math.round(40 * kk); for (i = 0; i < n; i++) { d = jd(sph(i, n, ph + 2), 0.05); sp = 21 * SZ * (0.95 + R() * 0.1); A(px, py, pz, d[0] * sp, d[1] * sp, d[2] * sp, tb, 2.6 + R() * 0.3, 2, 0, EC[3] ? [EC[0], EC[1], EC[2]] : WHITE, 1.3, EC[3] ? [c1[0], c1[1], c1[2], 1.2] : Z4); }
     } else if (ty === 'kamuro') {      // 冠: 金のきらめきが 長く 垂れる
       cc = (c1[2] > 0.5 && c1[0] > 0.6) ? [0.92, 0.94, 1.0] : GOLD;          // 銀冠 か 金冠
@@ -440,7 +462,7 @@
     } else if (ty === 'yanagi') {      // 柳(色つき)
       n = Math.round(112 * kk * nm); for (i = 0; i < n; i++) { d = jd(sph(i, n, ph), 0.05); sp = 34 * SZ * (0.85 + R() * 0.3); tails(3, d[0] * sp, (d[1] + 0.3) * sp, d[2] * sp, 6.4 + R() * 0.9, R() < 0.8 ? c1 : c2, 1.05 + R() * 0.2, 18, 0.05, EC); }
     } else if (ty === 'yashi') {       // 椰子: 太い 金の星が 少しだけ
-      n = 11; for (i = 0; i < n; i++) { d = jd(sph(i, n, ph), 0.12); sp = 54 * SZ * (0.92 + R() * 0.16); tails(3, d[0] * sp, (d[1] + 0.2) * sp, d[2] * sp, 4.4 + R() * 0.5, GOLD, 2.6, 28, 0.032); }
+      n = sh.futo ? 16 : 11; for (i = 0; i < n; i++) { d = jd(sph(i, n, ph), 0.12); sp = 54 * SZ * (0.92 + R() * 0.16); tails(3, d[0] * sp, (d[1] + 0.2) * sp, d[2] * sp, 4.4 + R() * 0.5, GOLD, 2.6, 28, 0.032); }
       n = Math.round(30 * kk); for (i = 0; i < n; i++) { d = sph(i, n, ph); sp = 12 * SZ; A(px, py, pz, d[0] * sp, d[1] * sp, d[2] * sp, tb, 1.4, 2, 0, WHITE, 1.4); }
     } else if (ty === 'senrin') {      // 千輪: 小さな花が いくつも 咲く
       var NS = Math.round(16 * nm * (karui ? 0.75 : 1));
@@ -506,13 +528,13 @@
       var NT = karui ? 7 : 10; for (i = 0; i < NT; i++) { var ang = i / NT * 6.2832 + ph; for (q = 0; q < 3; q++) { var so = 15 * SZ * (0.75 + q * 0.18); tails(3, Math.cos(ang) * so, -2 - q * 2.5, Math.sin(ang) * so * 0.6, 6.2 + R() * 0.6, c2, 1.05, 20, 0.05); } }
     } else if (ty === 'himawari') {    // ひまわり: 黄色い 花びら 2重 + 茶色い まんなか(見る人の方を 向く)
       var yw = (R() - 0.5) * 0.5, cyw = Math.cos(yw), syy = Math.sin(yw);
-      for (var rg = 0; rg < 2; rg++) { n = Math.round(42 * kk); for (i = 0; i < n; i++) { var ah = (i + rg * 0.5) / n * 6.2832, dx = Math.cos(ah), dy = Math.sin(ah), dz = (R() - 0.5) * 0.14; sp = (54 - rg * 9) * SZ * (0.97 + R() * 0.06); tails(2, dx * sp * cyw, dy * sp, dx * sp * syy + dz * sp, 2.9 + R() * 0.2, rg ? [1, 0.62, 0.08] : c1, 1.75, 7, 0.05); } }
+      for (var rg = 0; rg < 2; rg++) { n = Math.round(42 * kk); for (i = 0; i < n; i++) { var ah = (i + rg * 0.5) / n * 6.2832, dx = Math.cos(ah), dy = Math.sin(ah), dz = (R() - 0.5) * 0.14; sp = (54 - rg * 9) * SZ * VB * (0.97 + R() * 0.06); tails(KB, dx * sp * cyw, dy * sp, dx * sp * syy + dz * sp, 2.9 + R() * 0.2, rg ? [1, 0.62, 0.08] : c1, 1.75, 7, 0.05); } }
       n = Math.round(120 * kk); for (i = 0; i < n; i++) { var rd = Math.sqrt(R()), ac = R() * 6.2832; sp = 21 * SZ; A(px, py, pz, Math.cos(ac) * rd * sp * cyw, Math.sin(ac) * rd * sp, Math.cos(ac) * rd * sp * syy + (R() - 0.5) * 3, tb, 2.4 + R() * 0.3, 2, 0, c2, 1.25); }
     } else if (ty === 'sanjaku') {     // 三尺玉: 空いっぱいの 金の菊 → 白へ → 金の冠が 長く 垂れる
       var GW = [1.0, 0.8, 0.45];
       for (i = 0; i < 4; i++) A(px, py, pz, 0, 0, 0, tb + i * 0.15, 4.5 - i * 0.6, 14, 0, i ? GW : [1, 0.95, 0.85], 60 + i * 20);
-      n = Math.round(420 * kk); for (i = 0; i < n; i++) { d = jd(sph(i, n, ph), 0.02); sp = 330 * (0.96 + R() * 0.06); tails(2, d[0] * sp, d[1] * sp, d[2] * sp, 5.2 + R() * 0.6, GOLD, 2.6, 10, 0.06, [1.0, 0.97, 0.9, 1.9]); }
-      n = Math.round(240 * kk); for (i = 0; i < n; i++) { d = jd(sph(i, n, ph + 1), 0.03); sp = 210 * (0.95 + R() * 0.08); tails(2, d[0] * sp, d[1] * sp, d[2] * sp, 4.4 + R() * 0.4, [1, 0.35, 0.25], 2.2, 6, 0.05, [1.0, 0.75, 0.3, 1.6]); }
+      n = Math.round(420 * kk); for (i = 0; i < n; i++) { d = jd(sph(i, n, ph), 0.02); sp = (sh.futo ? 158 : 330) * (0.96 + R() * 0.06); tails(KB, d[0] * sp, d[1] * sp, d[2] * sp, 5.2 + R() * 0.6, sh.futo ? c1 : GOLD, 2.6, sh.futo ? 14 : 10, 0.06, [1.0, 0.97, 0.9, 1.9]); }
+      n = Math.round(240 * kk); for (i = 0; i < n; i++) { d = jd(sph(i, n, ph + 1), 0.03); sp = (sh.futo ? 100 : 210) * (0.95 + R() * 0.08); tails(KB, d[0] * sp, d[1] * sp, d[2] * sp, 4.4 + R() * 0.4, [1, 0.35, 0.25], 2.2, 6, 0.05, [1.0, 0.75, 0.3, 1.6]); }
       n = Math.round(160 * kk); for (i = 0; i < n; i++) { d = jd(sph(i, n, ph + 2), 0.05); sp = 110 * (0.9 + R() * 0.2); A(px, py, pz, d[0] * sp, d[1] * sp, d[2] * sp, tb, 4.6 + R() * 0.8, 10, 0, WHITE, 2.2); }
       n = Math.round(440 * kk); for (i = 0; i < n; i++) { d = jd(sph(i, n, ph + 3), 0.06); sp = 150 * (0.9 + R() * 0.2); tails(11, d[0] * sp, (d[1] + 0.1) * sp, d[2] * sp, 9.5 + R() * 2, GOLD, 2.6, 16, 0.07); }
     } else if (ty === 'rai') {         // 雷: 白い 一瞬の 光
@@ -547,11 +569,15 @@
       px = sh.cx; py = 0.3; pz = -sh.cy;
       n = Math.round(64 * kk); for (i = 0; i < n; i++) { var aw = 0.15 + R() * (PI - 0.3), dw = [Math.cos(aw), Math.sin(aw), (R() - 0.5) * 0.6]; sp = 26 * SZ * (0.8 + R() * 0.35); tails(13, dw[0] * sp, dw[1] * sp, dw[2] * sp, 1.5 + R() * 0.4, R() < 0.75 ? c1 : c2, 1.5, 7, 0.04); }
       n = Math.round(14 * kk); for (i = 0; i < n; i++) { A(px, py + 0.3, pz, (R() - 0.5) * 4, R() * 5, (R() - 0.5) * 3, tb, 0.8, 13, 0, WHITE, 1.8); }
+    } else if (ty === 'dj' && window.OBRA_DEJI) {          // 絵の玉
+      return window.OBRA_DEJI.emit(B, sh, karui, X);
     } else {
       return false;
     }
     return true;
   }
 
-  window.OBRA_HANABI = { gen: gen, emit: emit, scenes: SCENES };
+  window.OBRA_HANABI = { gen: gen, emit: emit, iro: HX };
+  // 景の 一覧(えらんで見る・特等席)。年末年始は いまの 日付の 一覧に なる
+  Object.defineProperty(window.OBRA_HANABI, 'scenes', { get: function () { var k = window.OBRA_DEJI ? window.OBRA_DEJI.toki(Date.now()) : ''; return k ? window.OBRA_DEJI.kei(k) : SCENES; } });
 })();

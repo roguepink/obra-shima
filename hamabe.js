@@ -1519,11 +1519,12 @@
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
   function jstParts(ms) { var d = new Date(ms + 9 * 3600e3); return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate(), dow: d.getUTCDay() }; }
   function slotMs(y, m, d, hhmm) { var a = String(hhmm).split(':'); return Date.UTC(y, m - 1, d, (+a[0]) - 9, +a[1], 0); }          // 日本時間 → 世界時
+  function fwByou(ms) { var dj = window.OBRA_DEJI; return dj && dj.toki(ms) ? dj.byou : CFG['花火']['毎晩']['秒']; }          // 毎晩の 花火の 長さ。年末年始は 10分(ぜんぶ スターマイン)
   function slotsAround(now) {
     var F = CFG['花火'], out = [], base = now - 86400e3, k;
     for (k = 0; k < 11; k++) {
       var P = jstParts(base + k * 86400e3), tag = pad2(P.m) + '-' + pad2(P.d), id = P.y + '-' + tag;
-      out.push({ id: id + ' n', kind: 'nightly', start: slotMs(P.y, P.m, P.d, F['毎晩']['時']), dur: F['毎晩']['秒'], name: '夜の花火', hhmm: F['毎晩']['時'] });
+      out.push({ id: id + ' n', kind: 'nightly', start: slotMs(P.y, P.m, P.d, F['毎晩']['時']), dur: fwByou(slotMs(P.y, P.m, P.d, F['毎晩']['時'])), name: '夜の花火', hhmm: F['毎晩']['時'] });
       if (P.dow === 6) out.push({ id: id + ' s', kind: 'sat', start: slotMs(P.y, P.m, P.d, F['土曜']['時']), dur: F['土曜']['秒'], name: '土曜の長い花火', hhmm: F['土曜']['時'] });
       (F['特別の日'] || []).forEach(function (sp) { if (sp['月日'] === tag) out.push({ id: id + ' x' + sp['時'], kind: 'special', start: slotMs(P.y, P.m, P.d, sp['時']), dur: sp['秒'], name: sp['名前'], hhmm: sp['時'], xmas: tag.indexOf('12-') === 0 && tag <= '12-25' }); });
     }
@@ -1537,10 +1538,10 @@
   function hashStr(t) { var h = 2166136261; for (var i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
   function pick(r, W) { var tot = 0, k; for (k in W) if (k !== 'メモ') tot += W[k]; var u = r() * tot; for (k in W) { if (k === 'メモ') continue; u -= W[k]; if (u <= 0) return k; } return 'ぼたん'; }
   // 1つの ショー = 玉の ならび(いつ・どこで・どんな形で・どんな色で)。同じ 種(seed)なら 同じ
-  function hxCtx() { return { mulberry: mulberry, col: col, lerp: lerp, clamp: clamp, CFG: CFG }; }
-  function genShow(seed, dur, kind, nTest, xmas) {
+  function hxCtx(ms) { var dj = window.OBRA_DEJI; return { toki: ms && dj ? dj.toki(ms) : '', nen: ms && dj ? dj.nen(ms) : 0, mulberry: mulberry, col: col, lerp: lerp, clamp: clamp, CFG: CFG }; }
+  function genShow(seed, dur, kind, nTest, xmas, ms) {          // ms = 始まる時刻(年末年始の スターマインを 入れるか)
     // 2026-12-20 花火の 景(1分ごとの テーマ。hanabi_keshiki.js)。?keshiki=0 で 前の 花火
-    if (dur >= 240 && kind !== 'finale' && !nTest && window.OBRA_HANABI && !/[?&]keshiki=0/.test(location.search)) { try { return window.OBRA_HANABI.gen(seed, dur, kind, xmas, hxCtx()); } catch (e) { console.error('花火の景', e); } }
+    if (dur >= 240 && kind !== 'finale' && !nTest && window.OBRA_HANABI && !/[?&]keshiki=0/.test(location.search)) { try { return window.OBRA_HANABI.gen(seed, dur, kind, xmas, hxCtx(ms)); } catch (e) { console.error('花火の景', e); } }
     var r = mulberry(seed), F = CFG['花火'], pl = F['打ち上げ場所'], shells = [], gap = F['玉の間(秒)'], W = kind === 'special' ? F['特別の日の形の割合'] : F['ふだんの形の割合'];
     var pals = xmas ? F['クリスマスの色'].concat(F['色']) : F['色'], sz = pl['大きさ'] || [0.45, 1], X0 = pl['ひらく場所のx'][0], X1 = pl['ひらく場所のx'][1];
     var WF = {}, kk; for (kk in W) if (kk !== 'しだれ') WF[kk] = W[kk];            // フィナーレは しだれ以外(さいごに しだれを 1つ)
@@ -1656,7 +1657,7 @@
   function makeFwMats() {
     var shared = fwShared();
     FW.U = shared;
-    FW.MAT = fwMatMake(shared, 0); FW.MATM = fwMatMake(shared, 1);
+    FW.MAT = fwMatMake(shared, 0); FW.MATM = fwMatMake(shared, 1); if (window.OBRA_DEJI) { FW.MATD = window.OBRA_DEJI.mat(THREE, shared, 0); FW.MATDM = window.OBRA_DEJI.mat(THREE, shared, 1); }
   }
   function fwMatMake(shared, mir) {          // 花火の粒の材料(shared = 時計・大きさの uniform。願いの花火は 自分の shared を持つ 2026-12-19)
       var u = { uMir: { value: mir } }; for (var k in shared) u[k] = shared[k];
@@ -1722,7 +1723,7 @@
   function fwLoad(slot, shells) {
     fwClear(); if (!FW.MAT) makeFwMats(); if (!FW.root) { FW.root = new THREE.Group(); FW.root.name = '花火'; H.scene.add(FW.root); }
     if (!FW.fl) { try { makeFlash(); } catch (e) { console.error('花火の光', e); } }
-    var buckets = {}, BW = 12;
+    var buckets = {}, BW = shells.scenes && shells.scenes.some(function (q) { return q.star; }) ? 4 : 12;          // スターマインは 玉が 多いので 4秒ずつ 作る(1コマの 引っかかりを 小さく)
     shells.forEach(function (sh) { var k = Math.floor(sh.tb / BW); (buckets[k] = buckets[k] || []).push(sh); });
     var chunks = [];
     // 2026-12-19 光の粒は「少し先(20秒)まで」だけ作り、終わった分は すてる(20分の花火でも スマホの記憶を使いすぎない)
@@ -1742,6 +1743,7 @@
   var FW_SOU = 9;
   function fwK(kd) { return kd > 12.5 ? [2.2, 7] : kd > 11.5 ? [1.6, 1.2] : kd > 10.5 ? [1, 2.6] : kd > 9.5 ? [2, 2.6] : kd > 8.5 ? [1.2, 9] : kd > 7.5 ? [0.45, 8] : kd > 6.5 ? [2.2, 0.2] : kd > 5.5 ? [1.8, 1.1] : kd > 4.5 ? [2.4, 2] : kd > 2.5 ? [1.1, 2.3] : [2, 3]; }
   function fwHirogari(B, sh, n0) {
+    if (sh.hiro) return { t0: sh.tb - (sh.rise || 0), t1: sh.tb + sh.hiro.life - 0.9, cx: sh.cx, cz: sh.cz, lx: sh.lx, x0: sh.hiro.x0, x1: sh.hiro.x1, z0: sh.hiro.z0, z1: sh.hiro.z1, yo: sh.hiro.yo };          // 絵の玉
     var n = B.pos.length / 3, x0 = 0, x1 = 0, z0 = 0, z1 = 0, t1 = sh.tb, i, j, a, q, d, x, z;
     for (i = n0; i < n; i++) {
       var kd = B.a[i * 4 + 2], lf = B.a[i * 4 + 1], fm = kd > 7.5 && kd < 10.5 ? 0.85 : 0.62;
@@ -1762,8 +1764,12 @@
       var o = new THREE.Points(g, FW.MAT), m = new THREE.Points(g, FW.MATM); o.frustumCulled = false; m.frustumCulled = false; o.renderOrder = 6; m.renderOrder = 4; o.visible = false; m.visible = false; o.name = '花火'; m.name = '花火(水に うつる)';
       o.layers.enable(FW_SOU);                               // 特等席の「花火だけの画面」(hamabe_tokutou.js)の カメラにも 写る
       FW.root.add(o); FW.root.add(m); ch.o = o; ch.m = m; ch.n = B.pos.length / 3;
+      if (B.dj && B.dj.o.length && FW.MATD) {          // 絵の玉(hanabi_dejitaru.js)。o・m の 子にして いっしょに 出す・消す
+        var gd = window.OBRA_DEJI.geo(THREE, B.dj), od = new THREE.Points(gd, FW.MATD), md = new THREE.Points(gd, FW.MATDM);
+        od.frustumCulled = md.frustumCulled = false; od.renderOrder = 6; md.renderOrder = 4; od.name = '花火の絵'; od.layers.enable(FW_SOU); o.add(od); m.add(md); ch.gd = gd; ch.n += B.dj.o.length / 3;
+      }
   }
-  function fwChunkDrop(ch) { if (!ch.o) return; FW.root.remove(ch.o); FW.root.remove(ch.m); ch.o.geometry.dispose(); ch.o = ch.m = null; }
+  function fwChunkDrop(ch) { if (!ch.o) return; FW.root.remove(ch.o); FW.root.remove(ch.m); ch.o.geometry.dispose(); if (ch.gd) { ch.gd.dispose(); ch.gd = null; } ch.o = ch.m = null; }
   function fwTime() { return FW.pin !== null ? FW.pin : (FW.loaded ? (Date.now() - FW.loaded.start) / 1000 : -99); }
   // ---- 音(「音をつける」を おしたあとだけ) ----
   function otoShare(on) { try { localStorage.setItem('obraOto', on ? '1' : '0'); } catch (e) {} try { window.dispatchEvent(new CustomEvent('obra-oto', { detail: { on: on } })); } catch (e) {} }   // 2026-12-19 島じゅうの「音あり/なし」(記念撮影の掛け声も これに したがう)
@@ -1897,9 +1903,12 @@
     function pb(txt, w, full) { var b = document.createElement('button'); b.type = 'button'; b.textContent = txt; b.setAttribute('style', 'font:inherit;font-size:12px;text-align:left;color:#fff1da;background:rgba(255,255,255,.06);border:1px solid rgba(255,207,112,.35);border-radius:9px;padding:5px 7px;min-height:34px;cursor:pointer' + (full ? ';grid-column:1/-1;background:rgba(255,207,112,.2)' : '')); b.addEventListener('click', function () { fwStartPick(w); }); pk.appendChild(b); return b; }
     pb('✨ グランドフィナーレと三尺玉(約1分)', 'fin', true);
     pb('🎆 ためし打ち(大きい1発)', 'one', true);
-    ((window.OBRA_HANABI && OBRA_HANABI.scenes) || []).forEach(function (q, i) { pb((i + 1) + ' ' + q.name, i + 1); });
+    var LS = [], kLast = null; FW.pickList = function () {          // 景の 一覧。年末年始に 入る・終わると 作りなおす
+      var SC = (window.OBRA_HANABI && OBRA_HANABI.scenes) || [], key = SC.map(function (q) { return q.name; }).join(); if (key === kLast) return; kLast = key; LS.forEach(function (b) { pk.removeChild(b); }); LS = [];
+      SC.forEach(function (q, i) { LS.push(pb((i + 1) + ' ' + q.name, i + 1)); });
+    }; FW.pickList();
     el.appendChild(pk); FW.pick = pk;
-    bp.addEventListener('click', function () { pk.hidden = !pk.hidden; });
+    bp.addEventListener('click', function () { FW.pickList(); pk.hidden = !pk.hidden; });
     bt.addEventListener('click', function () { if (FW.test && FW.test.mine && Date.now() < FW.test.start + FW.test.dur * 1000) fwStopMine(); else fwStartMine(); });
     bs.addEventListener('click', function () { fwSoundSet(!FW.sound); });
     bn.addEventListener('click', function () { if (window.__obra && __obra.setTime) __obra.setTime('night'); });
@@ -1922,16 +1931,16 @@
     if (which === 'one') {
       dur = CFG['花火']['ためし打ち']['秒']; name = 'ためし打ち'; shells = genShow(hashStr(id), dur, 'test', CFG['花火']['ためし打ち']['玉の数']);
     } else {
-      var FD = CFG['花火']['毎晩']['秒'];
-      full = genShow(hashStr(id), FD, 'nightly', 0, xmas); var sc = full.scenes || [];
+      var FD = fwByou(now);
+      full = genShow(hashStr(id), FD, 'nightly', 0, xmas, now); var sc = full.scenes || [];
       if (which === 'all' || !sc.length) { shells = full; dur = FD; name = '自分だけの花火大会'; }
       else {
-        var pick = which === 'fin' ? sc.filter(function (x) { return x.no >= 21; }) : sc.filter(function (x) { return x.no === which; });
+        var pick = which === 'fin' ? sc.filter(function (x) { return x.no >= 21 || x.fin; }) : sc.filter(function (x) { return x.no === which; });
         if (!pick.length) return false;
         var a = pick[0].t0 - 0.5, b = which === 'fin' ? FD : pick[pick.length - 1].t1 - 0.5;
         shells = fwSlice(full, a, b, lead);
         shells.scenes = pick.map(function (x) { var c = {}, k; for (k in x) c[k] = x[k]; c.t0 = x.t0 - a + lead; c.t1 = x.t1 - a + lead; return c; });
-        dur = b - a + lead + (which === 'fin' ? 2 : 4); name = which === 'fin' ? 'グランドフィナーレと三尺玉' : '第' + which + '景「' + pick[0].name + '」';
+        dur = b - a + lead + (which === 'fin' ? 2 : 4); name = which === 'fin' ? 'グランドフィナーレと三尺玉' : pick[0].label || '第' + which + '景「' + pick[0].name + '」';
       }
     }
     var slot = { id: id, kind: 'test', mine: true, pick: which, start: now, dur: dur, name: name };
@@ -2025,7 +2034,7 @@
       }
       if (FW.pin === null && !(FW.loaded && FW.loaded.slot.kind === 'test' && now < FW.loaded.start + FW.loaded.dur * 1000 + 7000)) {
         var st = st0, want = st.cur || (st.nxt && st.nxt.start - now < 14000 ? st.nxt : null);
-        if (want && (!FW.loaded || FW.loaded.slot.id !== want.id)) fwLoad(want, genShow(hashStr(want.id), want.dur, want.kind, 0, want.xmas));
+        if (want && (!FW.loaded || FW.loaded.slot.id !== want.id)) fwLoad(want, genShow(hashStr(want.id), want.dur, want.kind, 0, want.xmas, want.start));
       }
       if (FW.U && U) { H.renderer.getDrawingBufferSize(tmpV || (tmpV = new THREE.Vector2())); FW.U.uScale.value = tmpV.y / (2 * Math.tan(H.camera.fov * Math.PI / 360)); var pr = H.renderer.getPixelRatio(); FW.U.uMinPx.value = 1.6 * pr; FW.U.uMaxPx.value = 14 * pr; var f = H.scene.fog; if (f && f.color) { FW.U.uFogC.value.copy(f.color); FW.U.uFogN.value = f.near; FW.U.uFogF.value = f.far; } }
       var cp = H.camera.position, dv = Math.hypot(cp.x - 40, -cp.z + 560), near = dv < 140, tx = fwText(now);
@@ -2098,7 +2107,7 @@
   window.OBRA_PLUGINS = window.OBRA_PLUGINS || [];
   if (!OFF) window.OBRA_PLUGINS.push(P);
   window.OBRA_hamabe = function () {
-    S.fw = { state: function () { return showState(Date.now()); }, text: function () { return fwText(Date.now()); }, test: fwStartTest, mine: fwStartMine, pick: fwStartPick, stopMine: fwStopMine, oto: function () { return Object.keys(OTO.buf); }, pin: function (t) { FW.pin = t; FW.skySnap = true; }, loaded: function () { return FW.loaded ? { id: FW.loaded.slot.id, n: FW.loaded.shells.length, shells: FW.loaded.shells.map(function (q) { return [q.tb, q.type, q.cx, q.cy, q.cz]; }), chunks: FW.loaded.chunks.map(function (c) { return [c.t0, c.t1, c.n, !!(c.o && c.o.visible)]; }) } : null; },
+    S.fw = { chunks: function () { return FW.loaded ? FW.loaded.chunks : null; }, make: function (c) { fwChunkMake(c); }, state: function () { return showState(Date.now()); }, text: function () { return fwText(Date.now()); }, test: fwStartTest, mine: fwStartMine, pick: fwStartPick, stopMine: fwStopMine, oto: function () { return Object.keys(OTO.buf); }, pin: function (t) { FW.pin = t; FW.skySnap = true; }, loaded: function () { return FW.loaded ? { id: FW.loaded.slot.id, n: FW.loaded.shells.length, shells: FW.loaded.shells.map(function (q) { return [q.tb, q.type, q.cx, q.cy, q.cz]; }), chunks: FW.loaded.chunks.map(function (c) { return [c.t0, c.t1, c.n, !!(c.o && c.o.visible)]; }) } : null; },
       force: function (id) { FW.gForce = id || null; },
       board: function () { return [FW.nb || 0, FW.lastBoard, FW.tAcc]; },
       gather: function () { if (!READY || !CFG) return null; if (FW.gForce) return { id: FW.gForce, start: Date.now(), dur: 90, kind: 'test' }; var now = Date.now(), sl = slotsAround(now); for (var i = 0; i < sl.length; i++) { var q = sl[i]; if (now >= q.start - 480e3 && now < q.start + q.dur * 1000 + 240e3) return { id: q.id, start: q.start, dur: q.dur, kind: q.kind }; } return null; },
